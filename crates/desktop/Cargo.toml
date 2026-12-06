@@ -1,0 +1,27 @@
+[package]
+name = "colibri-agentic-ide"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Colibri Agents — Open-source pure-Rust Agentic AI & local multi-agent coding IDE"
+keywords = ["agentic-ai", "ai-agents", "coding-agents", "open-source-agents", "local-llm"]
+categories = ["development-tools", "gui"]
+
+[dependencies]
+chrono.workspace = true
+colibri-ide-agent.workspace = true
+colibri-ide-core.workspace = true
+colibri-ide-llm.workspace = true
+colibri-ide-memory.workspace = true
+colibri-ide-runtime.workspace = true
+dirs.workspace = true
+eframe.workspace = true
+egui.workspace = true
+rfd.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+walkdir.workspace = true
+
+[dev-dependencies]
+uuid.workspace = true

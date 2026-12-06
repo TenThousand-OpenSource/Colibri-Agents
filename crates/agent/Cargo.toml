@@ -1,0 +1,22 @@
+[package]
+name = "colibri-ide-agent"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+base64.workspace = true
+chrono.workspace = true
+colibri-ide-core.workspace = true
+colibri-ide-llm.workspace = true
+colibri-ide-memory.workspace = true
+colibri-ide-runtime.workspace = true
+dirs.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+similar.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+walkdir.workspace = true

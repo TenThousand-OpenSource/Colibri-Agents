@@ -1,0 +1,49 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/memory",
+    "crates/llm",
+    "crates/runtime",
+    "crates/agent",
+    "crates/desktop",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+authors = ["TenThousand <https://tenthousand.io>"]
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+colibri-ide-core = { path = "crates/core" }
+colibri-ide-memory = { path = "crates/memory" }
+colibri-ide-llm = { path = "crates/llm" }
+colibri-ide-runtime = { path = "crates/runtime" }
+colibri-ide-agent = { path = "crates/agent" }
+
+eframe = { version = "0.31", default-features = true }
+egui = "0.31"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "process", "fs", "net", "io-util"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = "0.33"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+base64 = "0.22"
+similar = "2"
+walkdir = "2"
+regex = "1"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+rfd = "0.15"
+dirs = "6"
+libc = "0.2"
+sha1 = "0.10"
+url = "2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

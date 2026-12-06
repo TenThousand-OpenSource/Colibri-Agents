@@ -1,0 +1,18 @@
+[package]
+name = "colibri-ide-memory"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+colibri-ide-core.workspace = true
+chrono.workspace = true
+dirs.workspace = true
+libc.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+walkdir.workspace = true
