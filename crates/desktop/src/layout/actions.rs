@@ -23,12 +23,23 @@ pub(super) fn handle_chat_action(
 ) {
     match act {
         ChatAction::SendPrompt => {
-            let prof = app.gateway.active_profile();
-            if app.gateway.active_provider.requires_api_key() && prof.api_key.trim().is_empty() {
+            let eff_key = app.gateway.effective_api_key();
+            if app.gateway.active_provider == colibri_ide_core::LlmProvider::AnthropicClaude
+                && app.gateway.claude_auth_mode == colibri_ide_core::ClaudeAuthMode::ClaudeCodeSubscription
+                && !shared.claude_cli_auth.logged_in
+            {
+                app.fleet.push_chat_notice(
+                    &chat_sess.id,
+                    "Claude Code subscription is not signed in. Open Settings and click 'Login with Claude Code' (or switch to Anthropic API Key).".to_string(),
+                    true,
+                );
+                return;
+            }
+            if app.gateway.active_provider.requires_api_key() && eff_key.trim().is_empty() {
                 app.fleet.push_chat_notice(
                     &chat_sess.id,
                     format!(
-                        "⚠ {} token is missing. Open ⚙ Settings, enter a valid token, and click Save & Test Connection.",
+                        "{} token is missing. Open Settings, enter a valid token, and click Save & Test Connection.",
                         app.gateway.active_provider.label()
                     ),
                     true,
@@ -136,16 +147,28 @@ pub(super) fn handle_chat_action(
         ChatAction::OpenFileInInspector(p) => app.open_file_in_inspector(p),
         ChatAction::OpenUrlInBrowser(url) => {
             app.browser_url = url.clone();
+            app.browser_sub_tab = crate::views::browser::BrowserSubTab::Visual;
             app.active_tab = MainTab::Browser;
-            let already_loaded = app
-                .browser
-                .current_page()
-                .is_some_and(|p| p.url == url && p.screenshot.is_some());
-            if !already_loaded {
-                let (b, vis) = (app.browser.clone(), app.browser_render_visual);
-                app.rt.spawn(async move {
-                    let _ = b.navigate(&url, vis, true).await;
-                });
+            if app.native_webview.is_attached() || crate::views::browser::NativeWebView::is_supported() {
+                app.native_webview.last_agent_synced_url = url.clone();
+                app.native_webview.navigate(&url);
+                if url.starts_with("http://") || url.starts_with("https://") {
+                    let b = app.browser.clone();
+                    app.rt.spawn(async move {
+                        let _ = b.navigate(&url, false, true).await;
+                    });
+                }
+            } else {
+                let already_loaded = app
+                    .browser
+                    .current_page()
+                    .is_some_and(|p| p.url == url && p.screenshot.is_some());
+                if !already_loaded {
+                    let (b, vis) = (app.browser.clone(), app.browser_render_visual);
+                    app.rt.spawn(async move {
+                        let _ = b.navigate(&url, vis, true).await;
+                    });
+                }
             }
         }
         ChatAction::CaptureScreenNow => {
@@ -225,7 +248,7 @@ pub(crate) fn make_run_settings(app: &ColibriAgentApp, chat_sess: &ChatSession, 
     RunSettings {
         provider,
         base_url: prof.base_url,
-        api_key: prof.api_key,
+        api_key: app.gateway.effective_api_key(),
         model_id,
         model_supports_vision: vision,
         workspace: chat_sess.workspace_or_fallback(),
@@ -284,30 +307,68 @@ pub(super) fn handle_team_board_action(
 pub(super) fn handle_browser_action(app: &mut ColibriAgentApp, act: BrowserAction) {
     match act {
         BrowserAction::Navigate { url, visual, push_history } => {
-            let b = app.browser.clone();
-            app.rt.spawn(async move { let _ = b.navigate(&url, visual, push_history).await; });
+            let norm = crate::views::browser::normalize_browser_url(&url);
+            if app.native_webview.is_attached() {
+                app.native_webview.last_agent_synced_url = norm.clone();
+                app.native_webview.navigate(&norm);
+                // Keep DOM/Source/Network tabs populated via lightweight non-CDP HTTP fetch
+                if norm.starts_with("http://") || norm.starts_with("https://") {
+                    let b = app.browser.clone();
+                    app.rt.spawn(async move {
+                        let _ = b.navigate(&norm, false, push_history).await;
+                    });
+                }
+            } else {
+                let b = app.browser.clone();
+                app.rt.spawn(async move { let _ = b.navigate(&norm, visual, push_history).await; });
+            }
         }
         BrowserAction::GoBack => {
-            if let Some(url) = app.browser.back_url() {
+            if app.native_webview.is_attached() {
+                app.native_webview.go_back();
+            } else if let Some(url) = app.browser.back_url() {
                 app.browser_url = url.clone();
                 let (b, vis) = (app.browser.clone(), app.browser_render_visual);
                 app.rt.spawn(async move { let _ = b.navigate(&url, vis, false).await; });
             }
         }
         BrowserAction::GoForward => {
-            if let Some(url) = app.browser.forward_url() {
+            if app.native_webview.is_attached() {
+                app.native_webview.go_forward();
+            } else if let Some(url) = app.browser.forward_url() {
                 app.browser_url = url.clone();
                 let (b, vis) = (app.browser.clone(), app.browser_render_visual);
                 app.rt.spawn(async move { let _ = b.navigate(&url, vis, false).await; });
             }
         }
+        BrowserAction::Reload => {
+            if app.native_webview.is_attached() {
+                app.native_webview.reload();
+            }
+        }
+        BrowserAction::StopLoading => {
+            if app.native_webview.is_attached() {
+                app.native_webview.stop();
+            }
+        }
+        BrowserAction::OpenExternal(url) => {
+            let norm = crate::views::browser::normalize_browser_url(&url);
+            #[cfg(target_os = "macos")]
+            let _ = std::process::Command::new("open").arg(&norm).spawn();
+            #[cfg(target_os = "linux")]
+            let _ = std::process::Command::new("xdg-open").arg(&norm).spawn();
+            #[cfg(target_os = "windows")]
+            let _ = std::process::Command::new("cmd").args(["/C", "start", "", &norm]).spawn();
+        }
         BrowserAction::ApplyViewport { width, height } => {
-            let b = app.browser.clone();
-            app.rt.spawn(async move {
-                if let Err(e) = b.apply_viewport_and_refresh(width, height).await {
-                    b.record_error(format!("Viewport update failed: {e}"));
-                }
-            });
+            if !app.native_webview.is_attached() {
+                let b = app.browser.clone();
+                app.rt.spawn(async move {
+                    if let Err(e) = b.apply_viewport_and_refresh(width, height).await {
+                        b.record_error(format!("Viewport update failed: {e}"));
+                    }
+                });
+            }
         }
         BrowserAction::InteractClick { x, y } => {
             let b = app.browser.clone();

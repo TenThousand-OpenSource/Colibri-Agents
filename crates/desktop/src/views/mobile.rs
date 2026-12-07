@@ -1,6 +1,6 @@
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, ACCENT_VIOLET,
-    BG_CARD, BG_ELEVATED, BORDER_SUBTLE, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    self, accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_rose, accent_violet,
+    bg_card, bg_elevated, border_subtle, text_muted, text_primary, text_secondary,
 };
 use colibri_ide_core::truncate_str;
 use colibri_ide_runtime::mobile::{MobileManager, MobilePlatform, MobileScreenshot};
@@ -65,18 +65,18 @@ pub fn render_mobile_view(
 
     theme::card_frame().show(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("📱 MOBILE SIMULATOR & EMULATOR").size(13.5).strong().color(ACCENT_CYAN));
+            ui.label(RichText::new("📱 MOBILE SIMULATOR & EMULATOR").size(13.5).strong().color(accent_cyan()));
             ui.separator();
-            if ui.add(egui::Button::new(RichText::new("↻ Scan Devices").color(Color32::WHITE)).fill(ACCENT_INDIGO)).clicked() {
+            if ui.add(egui::Button::new(RichText::new("↻ Scan Devices").color(Color32::WHITE)).fill(accent_indigo())).clicked() {
                 action = Some(MobileAction::RefreshDevices);
             }
             if let Some(ref dev) = selected {
                 if !dev.is_booted() {
-                    if ui.add(egui::Button::new(RichText::new("▶ Boot").color(Color32::WHITE)).fill(ACCENT_EMERALD)).clicked() {
+                    if ui.add(egui::Button::new(RichText::new("▶ Boot").color(Color32::WHITE)).fill(accent_emerald())).clicked() {
                         action = Some(MobileAction::Boot { platform: dev.platform, device_id: dev.id.clone(), cold: false });
                     }
                 } else {
-                    if ui.add(egui::Button::new(RichText::new("⏹ Shutdown").color(Color32::WHITE)).fill(ACCENT_ROSE)).clicked() {
+                    if ui.add(egui::Button::new(RichText::new("⏹ Shutdown").color(Color32::WHITE)).fill(accent_rose())).clicked() {
                         action = Some(MobileAction::Shutdown { platform: dev.platform, device_id: dev.id.clone() });
                     }
                     if ui.button("📸 Screenshot").clicked() {
@@ -103,7 +103,7 @@ pub fn render_mobile_view(
 
     if let Some(err) = mobile.last_error() {
         ui.add_space(4.0);
-        ui.label(RichText::new(format!("⚠ {err}")).size(11.5).color(ACCENT_ROSE));
+        ui.label(RichText::new(format!("⚠ {err}")).size(11.5).color(accent_rose()));
     }
 
     ui.add_space(8.0);
@@ -118,7 +118,7 @@ pub fn render_mobile_view(
         ui.allocate_ui_with_layout(egui::vec2(left_w, avail_h), egui::Layout::top_down(egui::Align::Min), |ui| {
             theme::card_frame().show(ui, |ui| {
                 ui.set_width((left_w - 18.0).max(160.0));
-                ui.label(RichText::new(format!("Devices ({})", devices.len())).strong().color(TEXT_PRIMARY));
+                ui.label(RichText::new(format!("Devices ({})", devices.len())).strong().color(text_primary()));
                 ui.separator();
                 egui::ScrollArea::vertical()
                     .id_salt("mob_devs")
@@ -126,27 +126,27 @@ pub fn render_mobile_view(
                     .max_height(avail_h - 56.0)
                     .show(ui, |ui| {
                     if devices.is_empty() {
-                        ui.label(RichText::new("Click 'Scan Devices' to list iOS Simulators & Android Emulators/AVDs.").size(11.0).color(TEXT_MUTED));
+                        ui.label(RichText::new("Click 'Scan Devices' to list iOS Simulators & Android Emulators/AVDs.").size(11.0).color(text_muted()));
                     } else {
                         for d in &devices {
                             let is_sel = selected.as_ref().is_some_and(|s| s.id == d.id);
                             egui::Frame::new()
-                                .fill(if is_sel { Color32::from_rgba_unmultiplied(108, 114, 255, 38) } else { BG_CARD })
-                                .stroke(Stroke::new(1.0_f32, if is_sel { ACCENT_INDIGO } else { BORDER_SUBTLE }))
+                                .fill(if is_sel { Color32::from_rgba_unmultiplied(108, 114, 255, 38) } else { bg_card() })
+                                .stroke(Stroke::new(1.0_f32, if is_sel { accent_indigo() } else { border_subtle() }))
                                 .corner_radius(CornerRadius::same(7))
                                 .inner_margin(egui::Margin::same(6))
                                 .show(ui, |ui| {
                                     ui.set_width(ui.available_width());
                                     ui.horizontal_wrapped(|ui| {
-                                        theme::status_dot(ui, if d.is_booted() { ACCENT_EMERALD } else { TEXT_MUTED }, d.is_booted());
-                                        let pc = if d.platform == MobilePlatform::Ios { ACCENT_CYAN } else { ACCENT_EMERALD };
+                                        theme::status_dot(ui, if d.is_booted() { accent_emerald() } else { text_muted() }, d.is_booted());
+                                        let pc = if d.platform == MobilePlatform::Ios { accent_cyan() } else { accent_emerald() };
                                         theme::pill_badge(ui, d.platform.label(), pc);
                                         if ui.add(egui::Button::new(RichText::new(truncate_str(&d.name, 18)).strong().size(11.5)).frame(false)).clicked() {
                                             action = Some(MobileAction::SelectDevice(d.id.clone()));
                                         }
                                     });
                                     ui.horizontal_wrapped(|ui| {
-                                        ui.label(RichText::new(format!("{} · {}", d.state, truncate_str(&d.runtime, 18))).size(10.0).color(TEXT_MUTED));
+                                        ui.label(RichText::new(format!("{} · {}", d.state, truncate_str(&d.runtime, 18))).size(10.0).color(text_muted()));
                                         if !d.is_booted() && ui.small_button("▶").on_hover_text("Boot").clicked() {
                                             action = Some(MobileAction::Boot { platform: d.platform, device_id: d.id.clone(), cold: false });
                                         }
@@ -195,7 +195,7 @@ pub fn render_mobile_view(
                 if let Some(ref shot) = screenshot {
                     cache.sync(ui.ctx(), shot);
                     if let Some(ref tex) = cache.texture {
-                        ui.label(RichText::new(format!("{}×{} — click anywhere to tap device", shot.width, shot.height)).size(10.0).color(TEXT_MUTED));
+                        ui.label(RichText::new(format!("{}×{} — click anywhere to tap device", shot.width, shot.height)).size(10.0).color(text_muted()));
                         egui::ScrollArea::both()
                             .id_salt("mob_scr")
                             .drag_to_scroll(false)
@@ -226,7 +226,7 @@ pub fn render_mobile_view(
                     }
                 } else {
                     ui.add_space(20.0);
-                    ui.label(RichText::new("Boot a simulator/emulator and click '📸 Screenshot' to view & interact with the live phone screen.").size(11.5).color(TEXT_MUTED));
+                    ui.label(RichText::new("Boot a simulator/emulator and click '📸 Screenshot' to view & interact with the live phone screen.").size(11.5).color(text_muted()));
                 }
             });
         });
@@ -240,7 +240,7 @@ pub fn render_mobile_view(
                 ui.horizontal_wrapped(|ui| {
                     for (t, lbl) in [(MobileRightTab::UiTree, format!("🌳 UI Tree ({})", ui_nodes.len())), (MobileRightTab::Logs, format!("📜 Logs ({})", dev_logs.len()))] {
                         let active = *right_tab == t;
-                        if ui.add(egui::Button::new(RichText::new(lbl).size(11.0).color(if active { Color32::WHITE } else { TEXT_SECONDARY })).fill(if active { ACCENT_INDIGO } else { BG_ELEVATED })).clicked() {
+                        if ui.add(egui::Button::new(RichText::new(lbl).size(11.0).color(if active { Color32::WHITE } else { text_secondary() })).fill(if active { accent_indigo() } else { bg_elevated() })).clicked() {
                             *right_tab = t;
                         }
                     }
@@ -255,17 +255,17 @@ pub fn render_mobile_view(
                             .max_height(avail_h - 80.0)
                             .show(ui, |ui| {
                             if ui_nodes.is_empty() {
-                                ui.label(RichText::new("Click '🌳 UI Tree' to inspect buttons, text inputs & coordinates.").size(11.0).color(TEXT_MUTED));
+                                ui.label(RichText::new("Click '🌳 UI Tree' to inspect buttons, text inputs & coordinates.").size(11.0).color(text_muted()));
                             } else {
                                 for n in &ui_nodes {
                                     let (cx, cy) = n.center();
                                     ui.horizontal_wrapped(|ui| {
-                                        theme::pill_badge(ui, &n.role, ACCENT_VIOLET);
+                                        theme::pill_badge(ui, &n.role, accent_violet());
                                         let label = if !n.text.is_empty() { &n.text } else if !n.resource_id.is_empty() { &n.resource_id } else { "(element)" };
                                         if ui.small_button(format!("Tap ({cx},{cy})")).clicked() {
                                             action = Some(MobileAction::Tap { x: cx, y: cy });
                                         }
-                                        ui.label(RichText::new(truncate_str(label, 28)).size(11.0).color(TEXT_PRIMARY));
+                                        ui.label(RichText::new(truncate_str(label, 28)).size(11.0).color(text_primary()));
                                     });
                                 }
                             }
@@ -291,15 +291,15 @@ pub fn render_mobile_view(
                             .stick_to_bottom(true)
                             .show(ui, |ui| {
                             if dev_logs.is_empty() {
-                                ui.label(RichText::new("Click '📜 Logs' to fetch `logcat` / iOS Simulator logs.").size(11.0).color(TEXT_MUTED));
+                                ui.label(RichText::new("Click '📜 Logs' to fetch `logcat` / iOS Simulator logs.").size(11.0).color(text_muted()));
                             } else {
                                 for l in &dev_logs {
                                     let col = if l.contains("FATAL") || l.contains("ERROR") || l.contains("Exception") {
-                                        ACCENT_ROSE
+                                        accent_rose()
                                     } else if l.contains("WARN") {
-                                        ACCENT_AMBER
+                                        accent_amber()
                                     } else {
-                                        TEXT_SECONDARY
+                                        text_secondary()
                                     };
                                     ui.label(RichText::new(l).monospace().size(10.5).color(col));
                                 }

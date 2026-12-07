@@ -1,6 +1,6 @@
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, BG_ELEVATED,
-    TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    self, accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_rose, bg_elevated,
+    text_muted, text_primary, text_secondary,
 };
 use colibri_ide_runtime::screen::{ScreenFrame, ScreenManager};
 use egui::{Color32, ColorImage, CornerRadius, RichText, Stroke, TextureHandle, TextureOptions, Ui, Vec2};
@@ -39,21 +39,21 @@ pub fn render_screen_share_view(
 
     theme::card_frame().show(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("🖥 LIVE SCREEN SHARING").size(14.5).strong().color(ACCENT_CYAN));
-            theme::pill_badge(ui, if cfg.live_sharing { "● LIVE" } else { "STANDBY" }, if cfg.live_sharing { ACCENT_EMERALD } else { TEXT_MUTED });
+            ui.label(RichText::new("🖥 LIVE SCREEN SHARING").size(14.5).strong().color(accent_cyan()));
+            theme::pill_badge(ui, if cfg.live_sharing { "● LIVE" } else { "STANDBY" }, if cfg.live_sharing { accent_emerald() } else { text_muted() });
             ui.separator();
-            if ui.add(egui::Button::new(RichText::new(if cfg.live_sharing { "⏹ Stop Live" } else { "▶ Start Live" }).color(Color32::WHITE)).fill(if cfg.live_sharing { ACCENT_ROSE } else { ACCENT_EMERALD })).clicked() {
+            if ui.add(egui::Button::new(RichText::new(if cfg.live_sharing { "⏹ Stop Live" } else { "▶ Start Live" }).color(Color32::WHITE)).fill(if cfg.live_sharing { accent_rose() } else { accent_emerald() })).clicked() {
                 cfg.live_sharing = !cfg.live_sharing;
                 screen.set_config(cfg.clone());
             }
-            if ui.add(egui::Button::new(RichText::new("📸 Capture").color(Color32::WHITE)).fill(ACCENT_INDIGO)).clicked() {
+            if ui.add(egui::Button::new(RichText::new("📸 Capture").color(Color32::WHITE)).fill(accent_indigo())).clicked() {
                 action = Some(ScreenViewAction::CaptureOnce);
             }
-            ui.label(RichText::new("Display:").size(12.0).color(TEXT_MUTED));
+            ui.label(RichText::new("Display:").size(12.0).color(text_muted()));
             if ui.add(egui::DragValue::new(&mut cfg.display_index).range(1..=4)).changed() {
                 screen.set_config(cfg.clone());
             }
-            ui.label(RichText::new("Interval ms:").size(12.0).color(TEXT_MUTED));
+            ui.label(RichText::new("Interval ms:").size(12.0).color(text_muted()));
             if ui.add(egui::DragValue::new(&mut cfg.interval_ms).speed(100).range(400..=5000)).changed() {
                 screen.set_config(cfg.clone());
             }
@@ -65,10 +65,10 @@ pub fn render_screen_share_view(
         ui.add_space(6.0);
         egui::Frame::new()
             .fill(Color32::from_rgba_unmultiplied(244, 63, 94, 24))
-            .stroke(Stroke::new(1.0_f32, ACCENT_ROSE))
+            .stroke(Stroke::new(1.0_f32, accent_rose()))
             .corner_radius(CornerRadius::same(8))
             .inner_margin(egui::Margin::same(8))
-            .show(ui, |ui| { ui.label(RichText::new(err).size(12.0).color(ACCENT_ROSE)); });
+            .show(ui, |ui| { ui.label(RichText::new(err).size(12.0).color(accent_rose())); });
     }
 
     ui.add_space(8.0);
@@ -76,11 +76,11 @@ pub fn render_screen_share_view(
         if let Some(ref frame) = latest {
             cache.sync(ui.ctx(), frame);
             ui.horizontal(|ui| {
-                theme::pill_badge(ui, &format!("#{}", frame.id), ACCENT_CYAN);
-                theme::pill_badge(ui, &format!("{}×{}", frame.width, frame.height), ACCENT_INDIGO);
-                theme::pill_badge(ui, &format!("App: {}", frame.active_app), ACCENT_EMERALD);
+                theme::pill_badge(ui, &format!("#{}", frame.id), accent_cyan());
+                theme::pill_badge(ui, &format!("{}×{}", frame.width, frame.height), accent_indigo());
+                theme::pill_badge(ui, &format!("App: {}", frame.active_app), accent_emerald());
                 if !frame.active_window.is_empty() {
-                    ui.label(RichText::new(&frame.active_window).size(11.5).color(TEXT_SECONDARY));
+                    ui.label(RichText::new(&frame.active_window).size(11.5).color(text_secondary()));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.small_button("Copy Path").clicked() {
@@ -101,8 +101,8 @@ pub fn render_screen_share_view(
         } else {
             ui.vertical_centered(|ui| {
                 ui.add_space(60.0);
-                ui.label(RichText::new("No screen frame captured yet").size(15.0).strong().color(TEXT_PRIMARY));
-                ui.label(RichText::new("Click 'Start Live' or 'Capture' to share your screen with local agents.").size(12.0).color(TEXT_MUTED));
+                ui.label(RichText::new("No screen frame captured yet").size(15.0).strong().color(text_primary()));
+                ui.label(RichText::new("Click 'Start Live' or 'Capture' to share your screen with local agents.").size(12.0).color(text_muted()));
                 ui.add_space(60.0);
             });
         }
@@ -112,9 +112,9 @@ pub fn render_screen_share_view(
         ui.add_space(8.0);
         theme::card_frame().show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(format!("Snapshots ({}):", history.len())).size(11.5).color(TEXT_MUTED));
+                ui.label(RichText::new(format!("Snapshots ({}):", history.len())).size(11.5).color(text_muted()));
                 for f in history.iter().rev().take(6) {
-                    if ui.add(egui::Button::new(RichText::new(format!("#{} {}", f.id, f.active_app)).size(11.0)).fill(BG_ELEVATED)).clicked() {
+                    if ui.add(egui::Button::new(RichText::new(format!("#{} {}", f.id, f.active_app)).size(11.0)).fill(bg_elevated())).clicked() {
                         ui.ctx().copy_text(f.saved_path.display().to_string());
                     }
                 }
@@ -144,14 +144,14 @@ pub fn render_mini_screen_preview(
     ui.add_space(4.0);
     if let Some(ref frame) = screen.latest() {
         cache.sync(ui.ctx(), frame);
-        ui.label(RichText::new(format!("{} · {}", frame.active_app, frame.captured_at.format("%H:%M:%S"))).size(11.0).color(ACCENT_AMBER));
+        ui.label(RichText::new(format!("{} · {}", frame.active_app, frame.captured_at.format("%H:%M:%S"))).size(11.0).color(accent_amber()));
         if let Some(ref tex) = cache.texture {
             let w = ui.available_width().max(120.0);
             let h = (w / (frame.width as f32 / (frame.height.max(1) as f32))).min(200.0);
             ui.image((tex.id(), Vec2::new(w, h)));
         }
     } else {
-        ui.label(RichText::new("Click Snap or Live to preview screen").size(11.5).color(TEXT_MUTED));
+        ui.label(RichText::new("Click Snap or Live to preview screen").size(11.5).color(text_muted()));
     }
     action
 }

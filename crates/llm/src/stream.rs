@@ -1,9 +1,12 @@
 use crate::anthropic::stream_anthropic_messages;
+use crate::claude_cli::stream_claude_cli_completion;
 use crate::client::{ColibriClient, openai_endpoint};
-use colibri_ide_core::{LlmProvider, ThinkingMode, TokenUsage, ToolCall};
+use crate::protocol::{ToolCallAccumulator, sanitize_messages_for_provider};
+use colibri_ide_core::{
+    CLAUDE_CODE_SUBSCRIPTION_SENTINEL, LlmProvider, ThinkingMode, TokenUsage, ToolCall,
+};
 use futures_util::StreamExt;
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, HashSet};
 use std::time::Instant;
 use tokio::sync::watch;
 
@@ -18,6 +21,7 @@ pub enum StreamEvent {
 #[derive(Debug, Clone)]
 pub struct CompletionResult {
     pub reasoning: String,
+    pub thinking_signature: Option<String>,
     pub content: String,
     pub tool_calls: Vec<ToolCall>,
     pub usage: TokenUsage,
@@ -77,6 +81,18 @@ impl ColibriClient {
         F: FnMut(StreamEvent),
     {
         if provider == LlmProvider::AnthropicClaude {
+            if api_key.trim() == CLAUDE_CODE_SUBSCRIPTION_SENTINEL {
+                return stream_claude_cli_completion(
+                    &self.logs,
+                    model,
+                    messages,
+                    tools,
+                    thinking,
+                    cancel_rx,
+                    on_event,
+                )
+                .await;
+            }
             return stream_anthropic_messages(
                 &self.http,
                 &self.logs,
@@ -123,7 +139,8 @@ impl ColibriClient {
                         || err.contains("reasoning_effort")
                         || err.contains("chat_template_kwargs")
                         || err.contains("Unrecognized request argument")
-                        || err.contains("Unsupported parameter")) =>
+                        || err.contains("Unsupported parameter")
+                        || (provider == LlmProvider::Gemini && err.contains("INVALID_ARGUMENT"))) =>
             {
                 self.logs.warn(
                     "llm",
@@ -169,9 +186,10 @@ impl ColibriClient {
         F: FnMut(StreamEvent),
     {
         let url = openai_endpoint(base_url, "chat/completions");
+        let clean_messages = sanitize_messages_for_provider(provider, messages);
         let mut body = json!({
             "model": model,
-            "messages": messages,
+            "messages": clean_messages,
             "stream": true,
             "stream_options": { "include_usage": true },
         });
@@ -255,8 +273,7 @@ impl ColibriClient {
         let mut content = String::new();
         let mut finish_reason = None;
         let mut usage = TokenUsage::default();
-        let mut tool_acc: BTreeMap<usize, (String, String, String)> = BTreeMap::new();
-        let mut announced: HashSet<usize> = HashSet::new();
+        let mut tool_acc = ToolCallAccumulator::new();
         let mut approx_chunks = 0u64;
         let started_at = Instant::now();
         let mut first_token_at: Option<Instant> = None;
@@ -294,9 +311,13 @@ impl ColibriClient {
                         .get("total_tokens")
                         .and_then(Value::as_u64)
                         .unwrap_or(usage.prompt_tokens + usage.completion_tokens);
-                    let elapsed = first_token_at.unwrap_or(started_at).elapsed().as_secs_f64().max(0.05);
+                    let stream_elapsed = first_token_at
+                        .map(|t| t.elapsed().as_secs_f64())
+                        .filter(|&e| e >= 0.15)
+                        .unwrap_or_else(|| started_at.elapsed().as_secs_f64())
+                        .max(0.1);
                     if usage.completion_tokens > 0 {
-                        usage.tokens_per_sec = usage.completion_tokens as f64 / elapsed;
+                        usage.tokens_per_sec = usage.completion_tokens as f64 / stream_elapsed;
                     }
                     on_event(StreamEvent::Usage(usage.clone()));
                 }
@@ -338,36 +359,12 @@ impl ColibriClient {
                 }
 
                 if let Some(tcs) = delta.get("tool_calls").and_then(Value::as_array) {
+                    let delta_extra = delta.get("extra_content");
                     for tc in tcs {
                         first_token_at.get_or_insert_with(Instant::now);
                         approx_chunks += 1;
-                        let idx = tc.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
-                        let entry = tool_acc.entry(idx).or_insert_with(|| {
-                            (
-                                format!("call_{}", uuid::Uuid::new_v4().simple()),
-                                String::new(),
-                                String::new(),
-                            )
-                        });
-                        if let Some(id) = tc.get("id").and_then(Value::as_str)
-                            && !id.is_empty()
-                        {
-                            entry.0 = id.to_string();
-                        }
-                        if let Some(func) = tc.get("function") {
-                            if let Some(name) = func.get("name").and_then(Value::as_str)
-                                && !name.is_empty()
-                            {
-                                entry.1.push_str(name);
-                                if announced.insert(idx) {
-                                    on_event(StreamEvent::ToolCallStarted {
-                                        name: entry.1.clone(),
-                                    });
-                                }
-                            }
-                            if let Some(args) = func.get("arguments").and_then(Value::as_str) {
-                                entry.2.push_str(args);
-                            }
+                        if let Some(started_name) = tool_acc.push_delta(tc, delta_extra) {
+                            on_event(StreamEvent::ToolCallStarted { name: started_name });
                         }
                     }
                 }
@@ -381,14 +378,11 @@ impl ColibriClient {
             on_event(StreamEvent::Usage(usage.clone()));
         }
 
-        let tool_calls = tool_acc
-            .into_values()
-            .filter(|(_, name, _)| !name.is_empty())
-            .map(|(id, name, arguments)| ToolCall { id, name, arguments })
-            .collect();
+        let tool_calls = tool_acc.finish();
 
         Ok(CompletionResult {
             reasoning,
+            thinking_signature: None,
             content,
             tool_calls,
             usage,

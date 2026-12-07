@@ -2,7 +2,7 @@
 //! shared by the chat header `Skills` dropdown and the composer `+` menu).
 
 use crate::views::chat::ChatAction;
-use crate::views::theme::{ACCENT_CYAN, ACCENT_VIOLET, BG_ELEVATED, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY};
+use crate::views::theme::{accent_cyan, accent_violet, bg_elevated, text_muted, text_primary, text_secondary};
 use colibri_ide_core::ellipsis;
 use colibri_ide_runtime::skills::Skill;
 use egui::{CornerRadius, RichText, Ui};
@@ -29,7 +29,7 @@ pub fn render_skills_filter_panel(
             RichText::new(format!("Skills in `{}`", ellipsis(chat_title, 20)))
                 .strong()
                 .size(11.5)
-                .color(TEXT_PRIMARY),
+                .color(text_primary()),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.small_button("Reset").on_hover_text("Reset to Global Defaults").clicked() {
@@ -75,7 +75,7 @@ pub fn render_skills_filter_panel(
         .max_height(max_scroll_h)
         .show(ui, |ui| {
             if filtered.is_empty() {
-                ui.label(RichText::new("No matching skills.").size(11.2).color(TEXT_MUTED));
+                ui.label(RichText::new("No matching skills.").size(11.2).color(text_muted()));
             } else {
                 for sk in filtered {
                     ui.horizontal(|ui| {
@@ -90,7 +90,7 @@ pub fn render_skills_filter_panel(
                         let label = RichText::new(format!("{prefix}{}", sk.slash_command()))
                             .monospace()
                             .size(11.5)
-                            .color(if sk.enabled { ACCENT_CYAN } else { TEXT_MUTED });
+                            .color(if sk.enabled { accent_cyan() } else { text_muted() });
                         if ui.checkbox(&mut on, label).changed() {
                             action = Some(ChatAction::ToggleChatSkill(sk.name.clone()));
                         }
@@ -111,7 +111,7 @@ pub fn render_skills_filter_panel(
                         ui.label(
                             RichText::new(format!("   {}", ellipsis(&sk.description, 68)))
                                 .size(10.5)
-                                .color(TEXT_SECONDARY),
+                                .color(text_secondary()),
                         );
                         ui.add_space(3.0);
                     }
@@ -124,7 +124,7 @@ pub fn render_skills_filter_panel(
         ui.label(
             RichText::new(format!("{enabled_count}/{total_count} enabled"))
                 .size(10.5)
-                .color(TEXT_MUTED),
+                .color(text_muted()),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.small_button("Manage Skills...").clicked() {
@@ -160,9 +160,9 @@ pub fn render_chat_skills_dropdown(
             egui::Button::new(
                 RichText::new(format!("Skills ({enabled_count}/{total_count}) {arrow}"))
                     .size(11.5)
-                    .color(ACCENT_VIOLET),
+                    .color(accent_violet()),
             )
-            .fill(BG_ELEVATED)
+            .fill(bg_elevated())
             .corner_radius(CornerRadius::same(7)),
         )
         .on_hover_text(format!("Enable, disable, or search skills for chat `{chat_title}`"));

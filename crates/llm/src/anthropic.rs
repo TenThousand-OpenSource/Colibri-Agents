@@ -89,10 +89,12 @@ pub async fn fetch_anthropic_models(
 
 pub fn curated_claude_models() -> Vec<ColibriModel> {
     [
-        ("claude-sonnet-4-6", "Claude Sonnet 4.6"),
-        ("claude-opus-4-6", "Claude Opus 4.6"),
-        ("claude-3-7-sonnet-latest", "Claude 3.7 Sonnet"),
-        ("claude-3-5-haiku-latest", "Claude 3.5 Haiku"),
+        ("claude-fable-5-2", "Claude Fable 5.2"),
+        ("claude-opus-5-5", "Claude Opus 5.5"),
+        ("claude-sonnet-5-5", "Claude Sonnet 5.5"),
+        ("claude-haiku-5-5", "Claude Haiku 5.5"),
+        ("claude-opus-5", "Claude Opus 5"),
+        ("claude-sonnet-5", "Claude Sonnet 5"),
     ]
     .into_iter()
     .map(|(id, name)| ColibriModel {
@@ -131,6 +133,16 @@ pub(crate) fn translate_messages_to_anthropic(messages: &[Value]) -> (String, Ve
             }
             "assistant" => {
                 let mut blocks = Vec::new();
+                if let (Some(thinking_txt), Some(sig)) = (
+                    msg.get("reasoning_content").and_then(Value::as_str).filter(|s| !s.is_empty()),
+                    msg.get("thinking_signature").and_then(Value::as_str).filter(|s| !s.is_empty()),
+                ) {
+                    blocks.push(json!({
+                        "type": "thinking",
+                        "thinking": thinking_txt,
+                        "signature": sig,
+                    }));
+                }
                 if let Some(txt) = msg.get("content").and_then(Value::as_str)
                     && !txt.is_empty()
                 {
@@ -157,13 +169,30 @@ pub(crate) fn translate_messages_to_anthropic(messages: &[Value]) -> (String, Ve
                 }
             }
             "tool" => {
-                let tool_use_id = msg.get("tool_call_id").and_then(Value::as_str).unwrap_or("call_1");
+                let tool_use_id = msg.get("tool_call_id").and_then(Value::as_str).unwrap_or("");
                 let content = msg.get("content").and_then(Value::as_str).unwrap_or("");
-                let block = json!({
-                    "type": "tool_result",
-                    "tool_use_id": tool_use_id,
-                    "content": content,
+                let matches_prev = out.last().is_some_and(|prev| {
+                    prev.get("role").and_then(Value::as_str) == Some("assistant")
+                        && prev.get("content").and_then(Value::as_array).is_some_and(|blocks| {
+                            blocks.iter().any(|b| {
+                                b.get("type").and_then(Value::as_str) == Some("tool_use")
+                                    && b.get("id").and_then(Value::as_str) == Some(tool_use_id)
+                            })
+                        })
                 });
+                let block = if matches_prev && !tool_use_id.is_empty() {
+                    json!({
+                        "type": "tool_result",
+                        "tool_use_id": tool_use_id,
+                        "content": content,
+                    })
+                } else {
+                    let name = msg.get("name").and_then(Value::as_str).unwrap_or("previous_tool");
+                    json!({
+                        "type": "text",
+                        "text": format!("[Earlier tool `{name}` output]: {content}"),
+                    })
+                };
                 push_or_merge_role(&mut out, "user", vec![block]);
             }
             _ => {}
@@ -268,7 +297,27 @@ where
         ThinkingMode::High => Some(12_288),
         ThinkingMode::XHigh => Some(24_576),
     };
-    let eff_max_tokens = match (max_tokens.filter(|&m| m > 0), thinking_budget) {
+    // Anthropic requires every prior assistant `tool_use` turn to begin with a signed `thinking`
+    // block whenever extended thinking is enabled. If history lacks a signature (e.g. switched
+    // providers mid-chat), omit `thinking` for this turn rather than triggering HTTP 400.
+    let history_missing_thinking_sig = anth_msgs.iter().any(|m| {
+        m.get("role").and_then(Value::as_str) == Some("assistant")
+            && m.get("content").and_then(Value::as_array).is_some_and(|blocks| {
+                let has_tool = blocks
+                    .iter()
+                    .any(|b| b.get("type").and_then(Value::as_str) == Some("tool_use"));
+                let has_thinking = blocks
+                    .iter()
+                    .any(|b| matches!(b.get("type").and_then(Value::as_str), Some("thinking" | "redacted_thinking")));
+                has_tool && !has_thinking
+            })
+    });
+    let effective_thinking_budget = if history_missing_thinking_sig {
+        None
+    } else {
+        thinking_budget
+    };
+    let eff_max_tokens = match (max_tokens.filter(|&m| m > 0), effective_thinking_budget) {
         (Some(m), Some(b)) => m.max(b + 2048),
         (Some(m), None) => m,
         (None, Some(b)) => b + 8192,
@@ -284,7 +333,7 @@ where
     if !system_text.is_empty() {
         body["system"] = json!(system_text);
     }
-    if let Some(budget) = thinking_budget {
+    if let Some(budget) = effective_thinking_budget {
         // Anthropic extended thinking requires temperature == 1 (omitted)
         body["thinking"] = json!({ "type": "enabled", "budget_tokens": budget });
     } else {
@@ -314,6 +363,7 @@ where
     let mut stream = resp.bytes_stream();
     let mut line_buf = String::new();
     let mut reasoning = String::new();
+    let mut thinking_signature = String::new();
     let mut content = String::new();
     let mut finish_reason = None;
     let mut usage = TokenUsage::default();
@@ -390,6 +440,13 @@ where
                                     on_event(StreamEvent::ThinkingDelta(t.to_string()));
                                 }
                             }
+                            "signature_delta" => {
+                                if let Some(sig) = delta.get("signature").and_then(Value::as_str)
+                                    && !sig.is_empty()
+                                {
+                                    thinking_signature.push_str(sig);
+                                }
+                            }
                             "input_json_delta" => {
                                 if let Some(part) = delta.get("partial_json").and_then(Value::as_str)
                                     && let Some(entry) = tool_acc.get_mut(&idx)
@@ -434,11 +491,13 @@ where
             id,
             name,
             arguments: if args.trim().is_empty() { "{}".to_string() } else { args },
+            extra_content: None,
         })
         .collect();
 
     Ok(CompletionResult {
         reasoning,
+        thinking_signature: (!thinking_signature.is_empty()).then_some(thinking_signature),
         content,
         tool_calls,
         usage,

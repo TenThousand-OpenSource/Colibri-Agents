@@ -20,7 +20,7 @@ use crate::views::settings::{self, SettingsAction};
 use crate::views::skills;
 use crate::views::team_board;
 use crate::views::terminal;
-use crate::views::theme::ACCENT_INDIGO;
+use crate::views::theme::accent_indigo;
 use actions::{
     handle_browser_action, handle_chat_action, handle_memory_action, handle_mobile_action,
     handle_skills_action, handle_team_board_action, handle_terminal_action,
@@ -34,11 +34,40 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 impl eframe::App for ColibriAgentApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        crate::views::theme::sync_active_theme(ctx, self.gateway.theme_mode);
+        self.browser_native_rect = None;
+        if self.active_tab == MainTab::Browser {
+            self.native_webview.ensure_attached(frame);
+            self.native_webview.poll_state();
+            if let Some((kind, tag)) = self.native_webview.take_menu_selection() {
+                self.browser_cache.device.apply_menu_selection(kind, tag);
+            }
+            if let Some(p) = self.browser.current_page()
+                && !p.final_url.is_empty()
+                && p.final_url != self.native_webview.last_agent_synced_url
+            {
+                self.native_webview.last_agent_synced_url = p.final_url.clone();
+                self.native_webview.navigate(&p.final_url);
+            }
+        }
         let sys = self.monitor.snapshot();
         let chats = self.fleet.snapshot_chats();
         let total_active: usize = chats.iter().map(ChatSession::active_agent_count).sum();
         let term_running = self.terminal.snapshot_tabs().iter().any(|t| t.running);
+
+        let (switching_model, gateway_busy, pending_token) = {
+            let mut st = self.shared.lock().unwrap();
+            (
+                st.switching_model.is_some(),
+                st.gateway_busy,
+                st.pending_gateway_token.take(),
+            )
+        };
+        if let Some((prov, tok)) = pending_token {
+            self.gateway.profile_mut(prov).api_key = tok;
+            self.sync_gateway_fields();
+        }
 
         if total_active > 0
             || term_running
@@ -46,8 +75,10 @@ impl eframe::App for ColibriAgentApp {
             || self.fleet.mobile().is_loading()
             || self.screen.config().live_sharing
             || self.active_tab == MainTab::Monitor
+            || self.active_tab == MainTab::Browser
             || self.editor.has_pending_autosave()
-            || self.shared.lock().unwrap().switching_model.is_some()
+            || switching_model
+            || gateway_busy
         {
             ctx.request_repaint_after(Duration::from_millis(80));
         } else {
@@ -69,6 +100,8 @@ impl eframe::App for ColibriAgentApp {
         let effective_skills = self.fleet.effective_skills_for_chat(&self.selected_chat_id);
 
         if self.editor.fullscreen {
+            self.native_webview
+                .sync_bounds(None, crate::views::theme::is_dark());
             let ws = self.workspace.clone();
             let (ed_act, exp_act) = editor::render_fullscreen_ide_view(
                 ctx,
@@ -93,6 +126,14 @@ impl eframe::App for ColibriAgentApp {
         render_right_inspector(self, ctx, &sys);
         render_central_stage(self, ctx, &sys, active_chat.as_ref(), &shared_snap, &effective_skills, total_active);
         render_command_palette(self, ctx, &chats, &shared_snap.selected_model_id);
+        let overlay_open = self.cmd_palette_open || ctx.memory(|m| m.any_popup_open());
+        let visible_rect = if overlay_open {
+            None
+        } else {
+            self.browser_native_rect
+        };
+        self.native_webview
+            .sync_bounds(visible_rect, crate::views::theme::is_dark());
     }
 }
 
@@ -110,7 +151,7 @@ fn handle_workspace_drag_and_drop(app: &mut ColibriAgentApp, ctx: &egui::Context
                 painter.rect_stroke(
                     screen.shrink(16.0),
                     12.0,
-                    egui::Stroke::new(2.0_f32, ACCENT_INDIGO),
+                    egui::Stroke::new(2.0_f32, accent_indigo()),
                     egui::StrokeKind::Inside,
                 );
                 let msg = if attach_drop_mode {
@@ -290,9 +331,11 @@ fn render_central_stage(
             }
         }
         MainTab::Browser => {
-            if let Some(act) = browser::render_browser_view(
+            let ws = app.workspace.clone();
+            let res = browser::render_browser_view(
                 ui,
                 &app.browser,
+                &app.native_webview,
                 &mut app.browser_cache,
                 &mut app.browser_url,
                 &mut app.browser_type_input,
@@ -300,7 +343,13 @@ fn render_central_stage(
                 &mut app.browser_render_visual,
                 &mut app.browser_api_method,
                 &mut app.browser_api_body,
-            ) {
+                ws.as_deref(),
+            );
+            app.browser_native_rect = res.native_rect;
+            app.native_webview.set_zoom(res.page_zoom);
+            app.native_webview.set_mobile_ua(res.mobile_ua);
+            app.native_webview.set_throttling(res.throttle);
+            if let Some(act) = res.action {
                 handle_browser_action(app, act);
             }
         }
@@ -451,11 +500,25 @@ fn render_central_stage(
                 &shared.selected_model_id,
                 &mut app.settings_show_token,
                 shared.gateway_status_note.as_deref(),
+                shared.gateway_busy,
+                &shared.claude_cli_auth,
                 &settings_path,
             ) {
                 match act {
                     SettingsAction::SelectProvider(p) => app.select_gateway_provider(p),
-                    SettingsAction::SaveAndTest => app.apply_gateway_and_probe(true, true),
+                    SettingsAction::SetClaudeAuthMode(mode) => app.set_claude_auth_mode(mode),
+                    SettingsAction::ClaudeCodeLogin => app.start_claude_code_login(),
+                    SettingsAction::ClaudeCodeLogout => app.logout_claude_code(),
+                    SettingsAction::ClaudeCodeCheckStatus => app.apply_gateway_and_probe(true, false),
+                    SettingsAction::SetTheme(mode) => {
+                        app.gateway.theme_mode = mode;
+                        let _ = app.gateway.save_to_disk(&app.settings_path);
+                        crate::views::theme::sync_active_theme(ctx, mode);
+                    }
+                    SettingsAction::SaveAndTest | SettingsAction::RefreshModels => {
+                        app.apply_gateway_and_probe(true, true);
+                    }
+                    SettingsAction::LoadEnv => app.load_env_token_and_probe(),
                     SettingsAction::SelectModel(m) => app.trigger_select_or_switch_model(m),
                     SettingsAction::ApplyCustomModel(custom_id) => {
                         app.gateway.active_profile_mut().preferred_model = custom_id.clone();

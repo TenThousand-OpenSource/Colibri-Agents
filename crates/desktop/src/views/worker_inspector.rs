@@ -2,8 +2,8 @@
 //! active vs skipped skills, exposed tools, context scope, and collapsible raw system prompt.
 
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_VIOLET, BG_CANVAS,
-    BG_CODE, BG_ELEVATED, BORDER_SUBTLE, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    self, accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_violet, bg_canvas,
+    bg_code, bg_elevated, border_subtle, text_muted, text_primary, text_secondary,
 };
 use colibri_ide_agent::{AgentSession, WorkerContextSnapshot};
 use egui::{Color32, CornerRadius, Pos2, RichText, Stroke, Ui, Vec2};
@@ -31,7 +31,7 @@ pub fn render_worker_context_inspector(
     panel_id: egui::Id,
 ) {
     egui::Frame::new()
-        .fill(BG_CODE)
+        .fill(bg_code())
         .stroke(Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(108, 114, 255, 95)))
         .corner_radius(CornerRadius::same(8))
         .inner_margin(egui::Margin::same(10))
@@ -44,15 +44,15 @@ pub fn render_worker_context_inspector(
                     RichText::new(format!("Worker Context: {}", agent.role))
                         .size(11.5)
                         .strong()
-                        .color(ACCENT_CYAN),
+                        .color(accent_cyan()),
                 );
                 if ctx.isolated_history {
-                    theme::pill_badge(ui, "Isolated Subtask", ACCENT_EMERALD);
+                    theme::pill_badge(ui, "Isolated Subtask", accent_emerald());
                 } else {
-                    theme::pill_badge(ui, "Direct Scope", ACCENT_INDIGO);
+                    theme::pill_badge(ui, "Direct Scope", accent_indigo());
                 }
                 if ctx.fast_casual_mode {
-                    theme::pill_badge(ui, "Fast Casual Path", ACCENT_AMBER);
+                    theme::pill_badge(ui, "Fast Casual Path", accent_amber());
                 }
                 ui.label(
                     RichText::new(format!(
@@ -63,16 +63,16 @@ pub fn render_worker_context_inspector(
                     ))
                     .size(10.5)
                     .monospace()
-                    .color(TEXT_MUTED),
+                    .color(text_muted()),
                 );
             });
 
             if !ctx.owned_files.is_empty() {
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new("Owned files:").size(10.8).strong().color(TEXT_SECONDARY));
+                    ui.label(RichText::new("Owned files:").size(10.8).strong().color(text_secondary()));
                     for f in &ctx.owned_files {
-                        theme::pill_badge(ui, f, ACCENT_VIOLET);
+                        theme::pill_badge(ui, f, accent_violet());
                     }
                 });
             }
@@ -83,12 +83,12 @@ pub fn render_worker_context_inspector(
                 RichText::new("Worker Task Brief (shared across all steps of this agent):")
                     .size(10.8)
                     .strong()
-                    .color(TEXT_SECONDARY),
+                    .color(text_secondary()),
             );
             ui.add_space(2.0);
             egui::Frame::new()
-                .fill(BG_ELEVATED)
-                .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                .fill(bg_elevated())
+                .stroke(Stroke::new(1.0_f32, border_subtle()))
                 .corner_radius(CornerRadius::same(6))
                 .inner_margin(egui::Margin::symmetric(8, 6))
                 .show(ui, |ui| {
@@ -103,7 +103,7 @@ pub fn render_worker_context_inspector(
                         .max_height(110.0)
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
-                            ui.label(RichText::new(instr).size(11.5).color(TEXT_PRIMARY));
+                            ui.label(RichText::new(instr).size(11.5).color(text_primary()));
                         });
                 });
 
@@ -115,19 +115,19 @@ pub fn render_worker_context_inspector(
                     RichText::new(format!("Active Skills ({total_active}):"))
                         .size(10.8)
                         .strong()
-                        .color(TEXT_SECONDARY),
+                        .color(text_secondary()),
                 );
                 if total_active == 0 {
-                    ui.label(RichText::new("None (0 skills injected)").size(10.8).color(TEXT_MUTED));
+                    ui.label(RichText::new("None (0 skills injected)").size(10.8).color(text_muted()));
                 } else {
                     for s in &ctx.strict_skills {
-                        theme::pill_badge(ui, &format!("{s} [strict]"), ACCENT_EMERALD);
+                        theme::pill_badge(ui, &format!("{s} [strict]"), accent_emerald());
                     }
                     for s in &ctx.pinned_skills {
-                        theme::pill_badge(ui, &format!("{s} [pinned]"), ACCENT_INDIGO);
+                        theme::pill_badge(ui, &format!("{s} [pinned]"), accent_indigo());
                     }
                     for s in &ctx.on_demand_skills {
-                        theme::pill_badge(ui, s, ACCENT_CYAN);
+                        theme::pill_badge(ui, s, accent_cyan());
                     }
                 }
             });
@@ -138,13 +138,13 @@ pub fn render_worker_context_inspector(
                     ui.label(
                         RichText::new(format!("Skipped for this role ({}):", ctx.excluded_skills.len()))
                             .size(10.5)
-                            .color(TEXT_MUTED),
+                            .color(text_muted()),
                     );
                     for s in &ctx.excluded_skills {
                         paint_mono_chip(
                             ui,
                             s,
-                            Color32::from_rgb(112, 120, 144),
+                            text_muted(),
                             Color32::from_rgba_unmultiplied(100, 116, 139, 18),
                             true,
                         );
@@ -159,13 +159,13 @@ pub fn render_worker_context_inspector(
                     RichText::new(format!("Exposed Tools ({}):", ctx.tool_names.len()))
                         .size(10.8)
                         .strong()
-                        .color(TEXT_SECONDARY),
+                        .color(text_secondary()),
                 );
                 if ctx.tool_names.is_empty() {
-                    ui.label(RichText::new("None (0 tools — direct response)").size(10.5).color(TEXT_MUTED));
+                    ui.label(RichText::new("None (0 tools — direct response)").size(10.5).color(text_muted()));
                 } else {
                     for t in &ctx.tool_names {
-                        paint_mono_chip(ui, t, TEXT_SECONDARY, BG_ELEVATED, false);
+                        paint_mono_chip(ui, t, text_secondary(), bg_elevated(), false);
                     }
                 }
             });
@@ -181,7 +181,7 @@ pub fn render_worker_context_inspector(
                     ctx.system_prompt.chars().count()
                 );
                 if ui
-                    .small_button(RichText::new(sys_hdr).size(10.8).color(ACCENT_INDIGO))
+                    .small_button(RichText::new(sys_hdr).size(10.8).color(accent_indigo()))
                     .clicked()
                 {
                     ui.data_mut(|d| d.insert_temp(sys_open_id, !sys_open));
@@ -189,8 +189,8 @@ pub fn render_worker_context_inspector(
                 if sys_open {
                     ui.add_space(4.0);
                     egui::Frame::new()
-                        .fill(BG_CANVAS)
-                        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                        .fill(bg_canvas())
+                        .stroke(Stroke::new(1.0_f32, border_subtle()))
                         .corner_radius(CornerRadius::same(6))
                         .inner_margin(egui::Margin::same(8))
                         .show(ui, |ui| {
@@ -204,7 +204,7 @@ pub fn render_worker_context_inspector(
                                         RichText::new(&ctx.system_prompt)
                                             .monospace()
                                             .size(10.5)
-                                            .color(TEXT_SECONDARY),
+                                            .color(text_secondary()),
                                     );
                                 });
                         });

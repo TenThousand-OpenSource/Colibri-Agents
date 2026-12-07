@@ -46,10 +46,15 @@ fn builtin_skill_relevant_for_agent(
         || role_lower.contains("cto");
     let is_orchestrator = role_lower.contains("orchestrator");
     let is_qa = role_lower.contains("qa") || role_lower.contains("test");
-    let is_frontend_or_design = role_lower.contains("design")
-        || role_lower.contains("ui")
-        || role_lower.contains("ux")
-        || role_lower.contains("frontend");
+    let is_brand_only = role_lower.contains("brand")
+        && !role_lower.contains("ui")
+        && !role_lower.contains("ux")
+        && !role_lower.contains("frontend")
+        && !role_lower.contains("engineer");
+    let is_frontend_or_uiux = !is_brand_only
+        && (role_lower.contains("ui")
+            || role_lower.contains("ux")
+            || role_lower.contains("frontend"));
     let is_backend_or_systems = role_lower.contains("rust")
         || role_lower.contains("backend")
         || role_lower.contains("fullstack")
@@ -106,38 +111,84 @@ fn builtin_skill_relevant_for_agent(
         "debug-crash" => !is_non_code_role && (is_backend_or_systems || is_qa || mentions_debug),
         "debug-build" => {
             !is_non_code_role
-                && (is_backend_or_systems
-                    || is_qa
+                && (is_qa
                     || is_tech_lead
-                    || ["build", "compile", "cargo", "npm", "error", "сборк", "ошибк"]
+                    || ["build", "compile", "cargo", "npm", "error", "crash", "fix", "debug", "сборк", "ошибк", "почин", "исправ"]
                         .iter()
                         .any(|k| prompt_lower.contains(k)))
         }
         "code-review" => {
             !is_non_code_role
-                && (is_backend_or_systems
-                    || is_qa
-                    || is_tech_lead
-                    || ["review", "refactor", "diff", "pr", "ревью"]
+                && (is_tech_lead
+                    || ["review", "refactor", "audit", "diff", "pr", "ревью", "рефактор", "аудит"]
                         .iter()
                         .any(|k| prompt_lower.contains(k)))
         }
         "web-test" => {
-            is_qa
-                || is_tech_lead
-                || (role_lower.contains("frontend") && mentions_testing)
-                || mentions_testing
+            !is_non_code_role
+                && (is_qa
+                    || is_tech_lead
+                    || (role_lower.contains("frontend") && (mentions_testing || mentions_ui))
+                    || mentions_testing)
         }
         "ui-ux-testing" => {
-            is_frontend_or_design
-                || is_qa
-                || is_tech_lead
-                || (!is_non_code_role && mentions_ui)
+            !is_brand_only
+                && (is_frontend_or_uiux
+                    || is_qa
+                    || is_tech_lead
+                    || (!is_non_code_role && mentions_ui))
         }
         "test-planner" | "functional-testing" | "e2e-testing" => {
-            is_qa || is_tech_lead || mentions_testing
+            !is_non_code_role && (is_qa || is_tech_lead || mentions_testing)
         }
         _ => true,
+    }
+}
+
+/// Keyword relevance check for custom user/workspace `SKILL.md` skills so they auto-attach
+/// ONLY when their name or description matches the agent's role or concrete task prompt.
+fn custom_skill_matches_task(skill: &Skill, role_lower: &str, prompt_lower: &str) -> bool {
+    if prompt_lower.trim().is_empty() {
+        return true;
+    }
+    let name_tokens = skill
+        .name
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.chars().count() >= 3)
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    if name_tokens
+        .iter()
+        .any(|tok| prompt_lower.contains(tok) || role_lower.contains(tok))
+    {
+        return true;
+    }
+    const STOP: &[&str] = &[
+        "with", "from", "that", "this", "when", "your", "into", "using", "used", "only", "must",
+        "should", "every", "rules", "skill", "workflow", "guide", "tasks", "task", "agent",
+    ];
+    skill
+        .description
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.chars().count() >= 4 && !STOP.contains(w))
+        .any(|tok| prompt_lower.contains(tok) || role_lower.contains(tok))
+}
+
+fn skill_auto_matches_agent(
+    sk: &Skill,
+    role_lower: &str,
+    prompt_lower: &str,
+    is_rust_ws: bool,
+) -> bool {
+    if sk.scope == SkillScope::Builtin {
+        builtin_skill_relevant_for_agent(&sk.name, role_lower, prompt_lower, is_rust_ws)
+    } else {
+        if sk.name.starts_with("rust-") && !is_rust_ws {
+            return false;
+        }
+        sk.pinned || custom_skill_matches_task(sk, role_lower, prompt_lower)
     }
 }
 
@@ -152,9 +203,13 @@ pub fn select_skills_for_agent(
     select_skills_with_awarded(skills, workspace, role, prompt_hint, activated_skill, None)
 }
 
-/// Like `select_skills_for_agent`, but when `awarded_skills` is `Some(names)` (explicitly chosen
-/// by the Orchestrator planner), ONLY those awarded skills (+ explicit `/slash` & applicable strict rules)
-/// are injected.
+/// Selects enabled skills that exist in the system for a specific worker turn:
+/// - Explicit `/skill-name` invocation is always included.
+/// - Built-in `rust-*` skills only apply inside Rust workspaces.
+/// - Any enabled skill marked `Strict` (other than non-applicable `rust-*`) is ALWAYS attached.
+/// - When `awarded_skills` is `Some(&[])` (explicit direct-chat opt-out), only `Strict` + `/slash` apply.
+/// - When `awarded_skills` is `Some(non_empty)`, includes planner-awarded skills + automatic task matches + `Strict`.
+/// - When `awarded_skills` is `None`, automatically attaches only skills genuinely needed for `(role, prompt_hint)` + `Strict`.
 pub fn select_skills_with_awarded(
     skills: &[Skill],
     workspace: &Path,
@@ -165,25 +220,38 @@ pub fn select_skills_with_awarded(
 ) -> AgentSkillSelection {
     let is_rust_ws = workspace_is_rust_project(workspace);
     let role_lower = role.to_lowercase();
-    let prompt_lower = prompt_hint.to_lowercase();
+    // Strip downstream DAG `### WORKFLOW GRAPH STATE` and `OWNED FILES` metadata so a designer's
+    // skill matching is never polluted by keywords from downstream QA/Engineering teammates!
+    let own_prompt = strip_workflow_metadata_for_matching(prompt_hint);
+    let prompt_lower = own_prompt.to_lowercase();
     let mut sel = AgentSkillSelection::default();
 
     for sk in skills.iter().filter(|s| s.enabled) {
         let explicitly_invoked = activated_skill
             .is_some_and(|act| act.eq_ignore_ascii_case(&sk.name));
+
         let keep = if explicitly_invoked {
             true
         } else if !skill_applies_to_workspace(sk, is_rust_ws) {
             false
+        } else if sk.strict {
+            // Built-in domain skills (Rust / QA / Testing / Debugging) NEVER leak onto unrelated
+            // non-code roles like Brand Designer or Copywriter even when flagged `Strict`.
+            // Custom user/workspace `Strict` skills apply unconditionally across all roles.
+            if sk.scope == SkillScope::Builtin {
+                builtin_skill_relevant_for_agent(&sk.name, &role_lower, &prompt_lower, is_rust_ws)
+            } else {
+                true
+            }
         } else if let Some(awarded) = awarded_skills {
-            let in_awarded = awarded.iter().any(|a| a.eq_ignore_ascii_case(&sk.name));
-            let is_applicable_strict = sk.strict
-                && builtin_skill_relevant_for_agent(&sk.name, &role_lower, &prompt_lower, is_rust_ws);
-            in_awarded || is_applicable_strict
-        } else if sk.scope == SkillScope::Builtin {
-            builtin_skill_relevant_for_agent(&sk.name, &role_lower, &prompt_lower, is_rust_ws)
+            if awarded.is_empty() {
+                false
+            } else {
+                let in_awarded = awarded.iter().any(|a| a.eq_ignore_ascii_case(&sk.name));
+                in_awarded || skill_auto_matches_agent(sk, &role_lower, &prompt_lower, is_rust_ws)
+            }
         } else {
-            !(sk.name.starts_with("rust-") && !is_rust_ws)
+            skill_auto_matches_agent(sk, &role_lower, &prompt_lower, is_rust_ws)
         };
 
         if keep {
@@ -200,6 +268,18 @@ pub fn select_skills_with_awarded(
         }
     }
     sel
+}
+
+/// Removes DAG handoff footers (`### WORKFLOW GRAPH STATE`, `OWNED FILES`) so skill matching
+/// inspects ONLY this specialist's own assigned deliverable.
+fn strip_workflow_metadata_for_matching(prompt: &str) -> &str {
+    let mut s = prompt;
+    for marker in ["\n### WORKFLOW GRAPH STATE", "### WORKFLOW GRAPH STATE", "\nOWNED FILES ("] {
+        if let Some(pos) = s.find(marker) {
+            s = &s[..pos];
+        }
+    }
+    s.trim()
 }
 
 /// Returns compact 1-line `(name, short_desc)` catalog of workspace-applicable skills for the planner.

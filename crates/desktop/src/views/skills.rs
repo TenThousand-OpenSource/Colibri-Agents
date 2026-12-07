@@ -1,6 +1,6 @@
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_VIOLET, BG_CARD,
-    BG_ELEVATED, BORDER_SUBTLE, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    self, accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_violet, bg_card,
+    bg_elevated, border_subtle, text_muted, text_primary, text_secondary,
 };
 use colibri_ide_runtime::skills::{Skill, SkillScope};
 use egui::{Color32, CornerRadius, RichText, Stroke, Ui};
@@ -51,16 +51,16 @@ pub fn render_skills_view(
 
     theme::card_frame().show(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("✨ CLAUDE-COMPATIBLE SKILLS (SKILL.md)").size(14.0).strong().color(ACCENT_VIOLET));
+            ui.label(RichText::new("✨ CLAUDE-COMPATIBLE SKILLS (SKILL.md)").size(14.0).strong().color(accent_violet()));
             let en = skills.iter().filter(|s| s.enabled).count();
             let strict_cnt = skills.iter().filter(|s| s.enabled && s.strict).count();
             let pin = skills.iter().filter(|s| s.pinned && s.enabled).count();
-            theme::pill_badge(ui, &format!("{en}/{} enabled · {pin} pinned", skills.len()), ACCENT_CYAN);
+            theme::pill_badge(ui, &format!("{en}/{} enabled · {pin} pinned", skills.len()), accent_cyan());
             if strict_cnt > 0 {
-                theme::pill_badge(ui, &format!("🔒 {strict_cnt} Strict Guardrails"), ACCENT_EMERALD);
+                theme::pill_badge(ui, &format!("🔒 {strict_cnt} Strict Guardrails"), accent_emerald());
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new(if draft.creating { "Cancel" } else { "+ Create Skill" }).color(Color32::WHITE)).fill(ACCENT_INDIGO)).clicked() {
+                if ui.add(egui::Button::new(RichText::new(if draft.creating { "Cancel" } else { "+ Create Skill" }).color(Color32::WHITE)).fill(accent_indigo())).clicked() {
                     draft.creating = !draft.creating;
                     if draft.creating && draft.body.is_empty() {
                         draft.body = "# Instructions\n\n1. Step one...\n2. Step two...\n".to_string();
@@ -73,15 +73,15 @@ pub fn render_skills_view(
         });
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Edit Target:").size(11.5).strong().color(TEXT_PRIMARY));
-            if ui.add(egui::Button::new(RichText::new(format!("💬 Active Chat ({active_chat_title})")).size(11.5).color(if *edit_per_chat { Color32::WHITE } else { TEXT_SECONDARY })).fill(if *edit_per_chat { ACCENT_EMERALD } else { BG_ELEVATED })).clicked() {
+            ui.label(RichText::new("Edit Target:").size(11.5).strong().color(text_primary()));
+            if ui.add(egui::Button::new(RichText::new(format!("💬 Active Chat ({active_chat_title})")).size(11.5).color(if *edit_per_chat { Color32::WHITE } else { text_secondary() })).fill(if *edit_per_chat { accent_emerald() } else { bg_elevated() })).clicked() {
                 *edit_per_chat = true;
             }
-            if ui.add(egui::Button::new(RichText::new("🌐 Global Defaults").size(11.5).color(if !*edit_per_chat { Color32::WHITE } else { TEXT_SECONDARY })).fill(if !*edit_per_chat { ACCENT_INDIGO } else { BG_ELEVATED })).clicked() {
+            if ui.add(egui::Button::new(RichText::new("🌐 Global Defaults").size(11.5).color(if !*edit_per_chat { Color32::WHITE } else { text_secondary() })).fill(if !*edit_per_chat { accent_indigo() } else { bg_elevated() })).clicked() {
                 *edit_per_chat = false;
             }
             if *edit_per_chat && !overridden_names.is_empty() {
-                theme::pill_badge(ui, &format!("{} override(s) in this chat", overridden_names.len()), ACCENT_AMBER);
+                theme::pill_badge(ui, &format!("{} override(s) in this chat", overridden_names.len()), accent_amber());
                 if ui.small_button("Reset Chat to Global").clicked() {
                     action = Some(SkillsAction::ResetChatOverrides);
                 }
@@ -93,23 +93,23 @@ pub fn render_skills_view(
         } else {
             "Checkboxes below update GLOBAL defaults for all chats without custom overrides.".to_string()
         };
-        ui.label(RichText::new(hint).size(11.0).color(if *edit_per_chat { ACCENT_EMERALD } else { TEXT_MUTED }));
+        ui.label(RichText::new(hint).size(11.0).color(if *edit_per_chat { accent_emerald() } else { text_muted() }));
     });
 
     if !draft.status_msg.is_empty() {
         ui.add_space(4.0);
-        ui.label(RichText::new(&draft.status_msg).size(11.5).color(ACCENT_EMERALD));
+        ui.label(RichText::new(&draft.status_msg).size(11.5).color(accent_emerald()));
     }
 
     ui.add_space(8.0);
     if draft.creating {
         egui::Frame::new()
-            .fill(BG_CARD)
-            .stroke(Stroke::new(1.0_f32, ACCENT_INDIGO))
+            .fill(bg_card())
+            .stroke(Stroke::new(1.0_f32, accent_indigo()))
             .corner_radius(CornerRadius::same(10))
             .inner_margin(egui::Margin::same(12))
             .show(ui, |ui| {
-                ui.label(RichText::new("Create New Claude SKILL.md").strong().size(13.5).color(ACCENT_CYAN));
+                ui.label(RichText::new("Create New Claude SKILL.md").strong().size(13.5).color(accent_cyan()));
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     ui.label("Name:");
@@ -128,7 +128,7 @@ pub fn render_skills_view(
                 ui.add_space(6.0);
                 ui.add(egui::TextEdit::multiline(&mut draft.body).desired_rows(6).desired_width(f32::INFINITY).code_editor());
                 ui.add_space(6.0);
-                if ui.add(egui::Button::new(RichText::new("💾 Save SKILL.md").color(Color32::WHITE)).fill(ACCENT_EMERALD)).clicked() {
+                if ui.add(egui::Button::new(RichText::new("💾 Save SKILL.md").color(Color32::WHITE)).fill(accent_emerald())).clicked() {
                     action = Some(SkillsAction::SaveNewSkill {
                         name: draft.name.clone(),
                         description: draft.description.clone(),
@@ -147,7 +147,7 @@ pub fn render_skills_view(
     ui.columns(2, |cols| {
         cols[0].group(|ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Installed Skills").strong().color(TEXT_PRIMARY));
+                ui.label(RichText::new("Installed Skills").strong().color(text_primary()));
                 ui.add(egui::TextEdit::singleline(filter).desired_width(ui.available_width()).hint_text("Filter..."));
             });
             ui.separator();
@@ -160,8 +160,8 @@ pub fn render_skills_view(
                 for s in skills.iter().filter(|s| q.is_empty() || s.name.to_lowercase().contains(&q) || s.description.to_lowercase().contains(&q)) {
                     let sel = *selected_name == s.name;
                     egui::Frame::new()
-                        .fill(if sel { Color32::from_rgba_unmultiplied(108, 114, 255, 36) } else { BG_CARD })
-                        .stroke(Stroke::new(1.0_f32, if sel { ACCENT_INDIGO } else { BORDER_SUBTLE }))
+                        .fill(if sel { Color32::from_rgba_unmultiplied(108, 114, 255, 36) } else { bg_card() })
+                        .stroke(Stroke::new(1.0_f32, if sel { accent_indigo() } else { border_subtle() }))
                         .corner_radius(CornerRadius::same(8))
                         .inner_margin(egui::Margin::same(8))
                         .show(ui, |ui| {
@@ -172,36 +172,36 @@ pub fn render_skills_view(
                                 if ui.checkbox(&mut enabled_box, "").on_hover_text(if *edit_per_chat { "Enable/disable in this chat" } else { "Enable/disable globally" }).changed() {
                                     action = Some(SkillsAction::ToggleEnabled(s.name.clone()));
                                 }
-                                if ui.add(egui::Button::new(RichText::new(s.slash_command()).strong().monospace().size(13.0).color(if s.enabled { ACCENT_CYAN } else { TEXT_MUTED })).frame(false)).clicked() {
+                                if ui.add(egui::Button::new(RichText::new(s.slash_command()).strong().monospace().size(13.0).color(if s.enabled { accent_cyan() } else { text_muted() })).frame(false)).clicked() {
                                     *selected_name = s.name.clone();
                                 }
-                                let sc = match s.scope { SkillScope::Workspace => ACCENT_EMERALD, SkillScope::Global => ACCENT_VIOLET, SkillScope::Builtin => ACCENT_AMBER };
+                                let sc = match s.scope { SkillScope::Workspace => accent_emerald(), SkillScope::Global => accent_violet(), SkillScope::Builtin => accent_amber() };
                                 theme::pill_badge(ui, s.scope.label(), sc);
                                 if overridden_names.contains(&s.name) {
-                                    theme::pill_badge(ui, "💬 Chat", ACCENT_AMBER);
+                                    theme::pill_badge(ui, "💬 Chat", accent_amber());
                                 }
                                 if s.strict {
-                                    theme::pill_badge(ui, "🔒 STRICT", ACCENT_EMERALD);
+                                    theme::pill_badge(ui, "🔒 STRICT", accent_emerald());
                                 } else if s.pinned {
-                                    theme::pill_badge(ui, "📌 Pinned", ACCENT_INDIGO);
+                                    theme::pill_badge(ui, "📌 Pinned", accent_indigo());
                                 }
                             });
                             // Row 2: description
                             ui.add_space(2.0);
-                            ui.label(RichText::new(&s.description).size(11.5).color(TEXT_SECONDARY));
+                            ui.label(RichText::new(&s.description).size(11.5).color(text_secondary()));
                             // Row 3: dedicated compact action bar (never collides with long names)
                             ui.add_space(4.0);
                             ui.horizontal_wrapped(|ui| {
-                                if ui.add(egui::Button::new(RichText::new(if s.enabled { "● On" } else { "○ Off" }).size(10.5).color(if s.enabled { ACCENT_EMERALD } else { TEXT_MUTED })).fill(BG_ELEVATED)).clicked() {
+                                if ui.add(egui::Button::new(RichText::new(if s.enabled { "● On" } else { "○ Off" }).size(10.5).color(if s.enabled { accent_emerald() } else { text_muted() })).fill(bg_elevated())).clicked() {
                                     action = Some(SkillsAction::ToggleEnabled(s.name.clone()));
                                 }
-                                if ui.add(egui::Button::new(RichText::new(if s.pinned { "Unpin" } else { "Pin" }).size(10.5)).fill(BG_ELEVATED)).clicked() {
+                                if ui.add(egui::Button::new(RichText::new(if s.pinned { "Unpin" } else { "Pin" }).size(10.5)).fill(bg_elevated())).clicked() {
                                     action = Some(SkillsAction::TogglePinned(s.name.clone()));
                                 }
-                                if ui.add(egui::Button::new(RichText::new(if s.strict { "Unstrict" } else { "Strict" }).size(10.5)).fill(BG_ELEVATED)).clicked() {
+                                if ui.add(egui::Button::new(RichText::new(if s.strict { "Unstrict" } else { "Strict" }).size(10.5)).fill(bg_elevated())).clicked() {
                                     action = Some(SkillsAction::ToggleStrict(s.name.clone()));
                                 }
-                                if ui.add(egui::Button::new(RichText::new("▶ Use").size(10.5).color(Color32::WHITE)).fill(ACCENT_INDIGO)).clicked() {
+                                if ui.add(egui::Button::new(RichText::new("▶ Use").size(10.5).color(Color32::WHITE)).fill(accent_indigo())).clicked() {
                                     action = Some(SkillsAction::InvokeSlash(s.name.clone()));
                                 }
                             });
@@ -215,13 +215,13 @@ pub fn render_skills_view(
             let active = skills.iter().find(|s| s.name == *selected_name).or_else(|| skills.first());
             if let Some(sk) = active {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(sk.slash_command()).size(15.0).strong().monospace().color(ACCENT_CYAN));
-                    if ui.add(egui::Button::new(RichText::new("▶ Run in Agent").color(Color32::WHITE)).fill(ACCENT_EMERALD)).clicked() {
+                    ui.label(RichText::new(sk.slash_command()).size(15.0).strong().monospace().color(accent_cyan()));
+                    if ui.add(egui::Button::new(RichText::new("▶ Run in Agent").color(Color32::WHITE)).fill(accent_emerald())).clicked() {
                         action = Some(SkillsAction::InvokeSlash(sk.name.clone()));
                     }
                 });
                 if let Some(ref p) = sk.path {
-                    ui.label(RichText::new(p.display().to_string()).size(10.5).monospace().color(TEXT_MUTED));
+                    ui.label(RichText::new(p.display().to_string()).size(10.5).monospace().color(text_muted()));
                 }
                 ui.separator();
                 theme::code_frame().show(ui, |ui| {

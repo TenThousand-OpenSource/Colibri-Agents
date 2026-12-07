@@ -3,8 +3,8 @@
 
 use super::{BrowserAction, BrowserTextureCache};
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, BG_CARD,
-    BG_ELEVATED, BORDER_SUBTLE, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    self, accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_rose, bg_card,
+    bg_elevated, border_subtle, text_muted, text_primary, text_secondary,
 };
 use colibri_ide_core::truncate_str;
 use colibri_ide_runtime::browser::{BrowserPage, NetworkLogEntry, TestingBrowser};
@@ -20,13 +20,13 @@ pub(super) fn render_visual_tab(
     let mut action = None;
 
     egui::Frame::new()
-        .fill(BG_CARD)
-        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+        .fill(bg_card())
+        .stroke(Stroke::new(1.0_f32, border_subtle()))
         .corner_radius(CornerRadius::same(8))
         .inner_margin(egui::Margin::same(6))
         .show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Interact:").size(11.0).color(ACCENT_CYAN));
+                ui.label(RichText::new("Interact:").size(11.0).color(accent_cyan()));
                 let tw = (ui.available_width() - 330.0).max(120.0);
                 let resp = ui.add(
                     egui::TextEdit::singleline(type_input)
@@ -63,7 +63,7 @@ pub(super) fn render_visual_tab(
         ui.centered_and_justified(|ui| {
             ui.label(
                 RichText::new("Enter a URL above or click a Quick Test endpoint to open the interactive CDP browser.")
-                    .color(TEXT_MUTED),
+                    .color(text_muted()),
             );
         });
         return action;
@@ -75,7 +75,7 @@ pub(super) fn render_visual_tab(
             ui.label(
                 RichText::new("Visual CDP frame not rendered yet. Ensure `Live CDP` is checked and click `Go` or `📸 Frame`.")
                     .size(11.5)
-                    .color(TEXT_MUTED),
+                    .color(text_muted()),
             );
             ui.add_space(6.0);
             let avail_h = (ui.available_height() - 6.0).max(240.0);
@@ -100,10 +100,10 @@ pub(super) fn render_visual_tab(
                     "Interactive CDP viewport ({vw}×{vh}) — click anywhere on the page or scroll mouse wheel to interact"
                 ))
                 .size(10.5)
-                .color(TEXT_MUTED),
+                .color(text_muted()),
             );
             if let Some(note) = browser.last_interaction() {
-                ui.label(RichText::new(format!("· {note}")).size(10.5).color(ACCENT_CYAN));
+                ui.label(RichText::new(format!("· {note}")).size(10.5).color(accent_cyan()));
             }
         });
         ui.add_space(3.0);
@@ -143,7 +143,7 @@ pub(super) fn render_visual_tab(
                         let t = age / 0.65;
                         let alpha = ((1.0 - t) * 220.0) as u8;
                         let center = egui::pos2(rect.min.x + rx * rect.width(), rect.min.y + ry * rect.height());
-                        let col = Color32::from_rgba_unmultiplied(ACCENT_CYAN.r(), ACCENT_CYAN.g(), ACCENT_CYAN.b(), alpha);
+                        let col = Color32::from_rgba_unmultiplied(accent_cyan().r(), accent_cyan().g(), accent_cyan().b(), alpha);
                         ui.painter().circle_stroke(center, 5.0 + t * 14.0, Stroke::new(2.0_f32, col));
                         ui.painter().circle_filled(center, 3.0, col);
                         ui.ctx().request_repaint();
@@ -186,19 +186,19 @@ pub(super) fn render_dom_links_tab(
     ui.columns(2, |cols| {
         cols[0].group(|ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Readable DOM Text").strong().color(ACCENT_CYAN));
+            ui.label(RichText::new("Readable DOM Text").strong().color(accent_cyan()));
             egui::ScrollArea::vertical()
                 .id_salt("b_txt")
                 .auto_shrink([false, false])
                 .max_height(col_h)
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    ui.label(RichText::new(&p.readable_text).size(12.0).color(TEXT_PRIMARY));
+                    ui.label(RichText::new(&p.readable_text).size(12.0).color(text_primary()));
                 });
         });
         cols[1].group(|ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new(format!("Links ({})", p.links.len())).strong().color(ACCENT_INDIGO));
+            ui.label(RichText::new(format!("Links ({})", p.links.len())).strong().color(accent_indigo()));
             egui::ScrollArea::vertical()
                 .id_salt("b_lnk")
                 .auto_shrink([false, false])
@@ -224,14 +224,19 @@ pub(super) fn render_dom_links_tab(
     action
 }
 
-pub(super) fn render_console_tab(ui: &mut Ui, browser: &TestingBrowser) {
+pub(super) fn render_console_tab(
+    ui: &mut Ui,
+    browser: &TestingBrowser,
+    native_logs: &std::collections::VecDeque<super::NativeConsoleEntry>,
+) {
     let cdp_logs = browser.cdp().console_logs();
+    let total = native_logs.len() + cdp_logs.len();
     theme::code_frame().show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.label(
-            RichText::new(format!("Live CDP Console & Page Errors ({})", cdp_logs.len()))
+            RichText::new(format!("Live Browser Console & JS Errors ({total})"))
                 .strong()
-                .color(ACCENT_AMBER),
+                .color(accent_amber()),
         );
         ui.separator();
         let avail_h = (ui.available_height() - 6.0).max(240.0);
@@ -241,19 +246,34 @@ pub(super) fn render_console_tab(ui: &mut Ui, browser: &TestingBrowser) {
             .max_height(avail_h)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                if cdp_logs.is_empty() {
+                if total == 0 {
                     ui.label(
-                        RichText::new("No console messages captured yet. Interact with the page in Interactive tab.")
-                            .color(TEXT_MUTED),
+                        RichText::new("No console messages captured yet. Browse or interact with the page in Live Browser tab.")
+                            .color(text_muted()),
                     );
                 } else {
+                    for entry in native_logs {
+                        let col = if entry.level == "error" {
+                            accent_rose()
+                        } else if entry.level == "warn" {
+                            accent_amber()
+                        } else {
+                            text_secondary()
+                        };
+                        ui.label(
+                            RichText::new(format!("[webkit:{}] {}", entry.level, entry.message))
+                                .monospace()
+                                .size(11.5)
+                                .color(col),
+                        );
+                    }
                     for line in &cdp_logs {
                         let col = if line.contains("error") || line.contains("pageerror") {
-                            ACCENT_ROSE
+                            accent_rose()
                         } else if line.contains("warn") {
-                            ACCENT_AMBER
+                            accent_amber()
                         } else {
-                            TEXT_SECONDARY
+                            text_secondary()
                         };
                         ui.label(RichText::new(line).monospace().size(11.5).color(col));
                     }
@@ -271,7 +291,7 @@ pub(super) fn render_network_api_tab(
 ) -> Option<BrowserAction> {
     let mut action = None;
     theme::card_frame().show(ui, |ui| {
-        ui.label(RichText::new("HTTP / REST API Tester").strong().color(ACCENT_CYAN));
+        ui.label(RichText::new("HTTP / REST API Tester").strong().color(accent_cyan()));
         ui.horizontal_wrapped(|ui| {
             egui::ComboBox::from_id_salt("api_m")
                 .selected_text(api_method.as_str())
@@ -284,7 +304,7 @@ pub(super) fn render_network_api_tab(
             let aw = (ui.available_width() - 100.0).max(160.0);
             ui.add(egui::TextEdit::singleline(url_input).desired_width(aw));
             if ui
-                .add(egui::Button::new(RichText::new("Send").color(Color32::WHITE)).fill(ACCENT_EMERALD))
+                .add(egui::Button::new(RichText::new("Send").color(Color32::WHITE)).fill(accent_emerald()))
                 .clicked()
             {
                 action = Some(BrowserAction::ApiRequest {
@@ -314,27 +334,27 @@ pub(super) fn render_network_api_tab(
             ui.set_width(ui.available_width());
             for e in net_log.iter().rev() {
                 egui::Frame::new()
-                    .fill(BG_ELEVATED)
+                    .fill(bg_elevated())
                     .corner_radius(CornerRadius::same(6))
-                    .stroke(Stroke::new(1.0_f32, Color32::from_rgb(38, 43, 62)))
+                    .stroke(Stroke::new(1.0_f32, border_subtle()))
                     .inner_margin(egui::Margin::same(8))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.horizontal_wrapped(|ui| {
-                            theme::pill_badge(ui, &e.method, ACCENT_INDIGO);
+                            theme::pill_badge(ui, &e.method, accent_indigo());
                             let sc = if e.status < 300 {
-                                ACCENT_EMERALD
+                                accent_emerald()
                             } else if e.status < 400 {
-                                ACCENT_AMBER
+                                accent_amber()
                             } else {
-                                ACCENT_ROSE
+                                accent_rose()
                             };
                             theme::pill_badge(ui, &e.status.to_string(), sc);
                             ui.label(RichText::new(&e.url).monospace().size(11.5));
                             ui.label(
                                 RichText::new(format!("{}ms · {}B", e.latency_ms, e.size_bytes))
                                     .size(10.5)
-                                    .color(TEXT_MUTED),
+                                    .color(text_muted()),
                             );
                         });
                         if !e.body_preview.is_empty() {
@@ -342,7 +362,7 @@ pub(super) fn render_network_api_tab(
                                 RichText::new(truncate_str(&e.body_preview, 260))
                                     .monospace()
                                     .size(11.0)
-                                    .color(TEXT_SECONDARY),
+                                    .color(text_secondary()),
                             );
                         }
                     });
@@ -358,7 +378,7 @@ pub(super) fn render_source_headers_tab(ui: &mut Ui, page: Option<&BrowserPage>)
     ui.columns(2, |cols| {
         cols[0].group(|ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Response Headers").strong().color(ACCENT_AMBER));
+            ui.label(RichText::new("Response Headers").strong().color(accent_amber()));
             egui::ScrollArea::vertical()
                 .id_salt("b_hdr")
                 .auto_shrink([false, false])
@@ -366,13 +386,13 @@ pub(super) fn render_source_headers_tab(ui: &mut Ui, page: Option<&BrowserPage>)
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     for (k, v) in &p.headers {
-                        ui.label(RichText::new(format!("{k}: {v}")).monospace().size(11.0).color(TEXT_SECONDARY));
+                        ui.label(RichText::new(format!("{k}: {v}")).monospace().size(11.0).color(text_secondary()));
                     }
                 });
         });
         cols[1].group(|ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Raw Source").strong().color(ACCENT_CYAN));
+            ui.label(RichText::new("Raw Source").strong().color(accent_cyan()));
             egui::ScrollArea::vertical()
                 .id_salt("b_src")
                 .auto_shrink([false, false])

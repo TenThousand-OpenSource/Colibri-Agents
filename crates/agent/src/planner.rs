@@ -72,12 +72,14 @@ fn contains_action_keyword(lower: &str) -> bool {
         "create ", "build ", "make ", "fix ", "edit ", "write ", "implement", "refactor", "delete ",
         "remove ", "add ", "update ", "run ", "test ", "deploy", "audit", "review ", "analyze",
         "redesign", "restyle", "inspect ", "open ", "search ", "find ", "check ", "debug",
+        "assemble", "delegate", "continue", "proceed", "ship ",
         "landing", "website", "webpage", "component", "endpoint", "database", "migration", "bug",
         "error", "crash", "file", "folder", "repo", "git ", "cargo", "npm", "docker", "browser",
         "создай", "сделай", "построй", "исправ", "почин", "отредактир", "напиши", "удали",
         "добав", "обнов", "запусти", "протест", "проверь", "изучи", "открой", "найди", "поищи",
-        "проанализ", "оформ", "сверст", "переделай", "перепиш", "глянь сайт", "мой лендинг",
-        "мой сайт", "мой проект", "в проекте", "в файле", "в коде", "верстк", "рефактор",
+        "проанализ", "оформ", "сверст", "переделай", "перепиш", "собер", "собир", "собрат",
+        "передай", "делегир", "выполн", "продолж", "реализ", "доделай", "доработ",
+        "сайт", "лендинг", "мой проект", "в проекте", "в файле", "в коде", "верстк", "рефактор",
     ];
     ACTION_HINTS.iter().any(|k| lower.contains(k))
 }
@@ -185,7 +187,7 @@ pub fn build_planner_prompt(
     let skills_block = if catalog.is_empty() {
         String::new()
     } else {
-        let mut s = String::from("\nAvailable skills (award ONLY strictly needed skill names per agent, default `[]`):\n");
+        let mut s = String::from("\nAvailable skills in the system (award exact skill names from this list whenever genuinely useful for that specialist's task):\n");
         for (name, desc) in catalog {
             s.push_str(&format!("- `{name}`: {desc}\n"));
         }
@@ -197,7 +199,7 @@ pub fn build_planner_prompt(
          1. General question, conversation, explanation, opinion, or translation -> return `{{\"rationale\":\"Direct chat\",\"agents\":[]}}` (0 specialists!).\n\
          2. Non-coding work task (design, copy, product, marketing) -> recruit ONLY needed Product/Design/Marketing specialists (no engineers, no `Orchestrator`).\n\
          3. Multi-step / cross-discipline work task -> build a clean Task DAG (1..={max_n} nodes) with short IDs (`t1`, `t2`, ...), non-overlapping `owned_files`, and explicit `depends_on` whenever one step builds on another (e.g. Brand/Research `t1` -> UI/UX/Implementation `t2` with `depends_on: [\"t1\"]` -> Copy/QA `t3` with `depends_on: [\"t2\"]`). Do NOT include `Orchestrator`.\n\
-         4. Keep `skills` minimal (`[]` by default) — award a skill name ONLY when that exact specialist genuinely needs it.\n\
+         4. For `skills`: award ONLY exact skill names from the Available skills catalog above that genuinely help that specialist complete their task (e.g. `ui-ux-testing` for UI/UX or frontend visual polish, `web-test` for web QA, `debug-build` for compile/fix tasks, `code-review` for audits). Use `[]` if none of the listed skills apply — never invent skill names.\n\
          Output ONLY valid JSON:\n\
          {{\"rationale\":\"1-sentence plan\",\"agents\":[{{\"id\":\"t1\",\"title\":\"Short step title\",\"role\":\"Exact Role\",\"thinking\":\"low|medium|high\",\"depends_on\":[],\"skills\":[],\"owned_files\":[],\"prompt\":\"actionable deliverable\"}}]}}\
          {directory}{skills_block}\n\

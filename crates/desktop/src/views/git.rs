@@ -2,8 +2,8 @@
 //! commit, and `✨ AI Commit` message generation via Colibri).
 
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, ACCENT_VIOLET,
-    BG_ELEVATED, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    self, accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_rose, accent_violet,
+    bg_elevated, text_muted, text_primary, text_secondary,
 };
 use egui::{Color32, CornerRadius, RichText};
 use std::path::Path;
@@ -94,7 +94,7 @@ pub fn render_git_panel(
     let mut action: Option<GitAction> = None;
 
     if workspace.is_none() {
-        ui.label(RichText::new("Select a workspace folder to use Git Source Control.").size(11.8).color(TEXT_MUTED));
+        ui.label(RichText::new("Select a workspace folder to use Git Source Control.").size(11.8).color(text_muted()));
         return None;
     }
 
@@ -103,15 +103,15 @@ pub fn render_git_panel(
             theme::pill_badge(
                 ui,
                 &format!("🌿 {}", if snap.branch.is_empty() { "HEAD" } else { &snap.branch }),
-                ACCENT_CYAN,
+                accent_cyan(),
             );
             ui.label(
                 RichText::new(format!("{} change(s)", snap.entries.len()))
                     .size(10.8)
-                    .color(TEXT_MUTED),
+                    .color(text_muted()),
             );
         } else {
-            ui.label(RichText::new("Not a Git repository").size(11.5).color(TEXT_MUTED));
+            ui.label(RichText::new("Not a Git repository").size(11.5).color(text_muted()));
         }
         if ui.small_button("↻ Refresh").clicked() {
             action = Some(GitAction::Refresh);
@@ -123,7 +123,7 @@ pub fn render_git_panel(
 
     if !snap.status_msg.is_empty() {
         ui.add_space(2.0);
-        ui.label(RichText::new(&snap.status_msg).size(10.2).color(ACCENT_EMERALD));
+        ui.label(RichText::new(&snap.status_msg).size(10.2).color(accent_emerald()));
     }
 
     if !snap.is_repo {
@@ -145,7 +145,7 @@ pub fn render_git_panel(
             .add_enabled(
                 can_commit,
                 egui::Button::new(RichText::new("✓ Commit").size(11.2).strong().color(Color32::WHITE))
-                    .fill(ACCENT_EMERALD)
+                    .fill(accent_emerald())
                     .corner_radius(CornerRadius::same(6)),
             )
             .clicked()
@@ -157,7 +157,7 @@ pub fn render_git_panel(
             .add_enabled(
                 !snap.ai_generating && !snap.entries.is_empty(),
                 egui::Button::new(RichText::new(ai_lbl).size(11.2).color(Color32::WHITE))
-                    .fill(ACCENT_VIOLET)
+                    .fill(accent_violet())
                     .corner_radius(CornerRadius::same(6)),
             )
             .on_hover_text("Generate commit message from current diff using local Colibri model")
@@ -170,7 +170,7 @@ pub fn render_git_panel(
     ui.separator();
 
     if snap.entries.is_empty() {
-        ui.label(RichText::new("Working tree clean ✓").size(11.8).color(ACCENT_EMERALD));
+        ui.label(RichText::new("Working tree clean ✓").size(11.8).color(accent_emerald()));
         return action;
     }
 
@@ -183,10 +183,10 @@ pub fn render_git_panel(
                 let selected = snap.selected_file.as_deref() == Some(e.path.as_str());
                 let badge = e.badge();
                 let col = match badge.as_str() {
-                    "M" => ACCENT_AMBER,
-                    "A" | "?" => ACCENT_EMERALD,
-                    "D" => ACCENT_ROSE,
-                    _ => ACCENT_CYAN,
+                    "M" => accent_amber(),
+                    "A" | "?" => accent_emerald(),
+                    "D" => accent_rose(),
+                    _ => accent_cyan(),
                 };
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(&badge).monospace().strong().size(11.0).color(col));
@@ -196,7 +196,7 @@ pub fn render_git_panel(
                             RichText::new(&e.path)
                                 .monospace()
                                 .size(11.0)
-                                .color(if selected { Color32::WHITE } else { TEXT_PRIMARY }),
+                                .color(if selected { Color32::WHITE } else { text_primary() }),
                         )
                         .clicked()
                     {
@@ -205,7 +205,7 @@ pub fn render_git_panel(
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if !e.is_untracked()
                             && ui
-                                .small_button(RichText::new("↩").color(ACCENT_ROSE))
+                                .small_button(RichText::new("↩").color(accent_rose()))
                                 .on_hover_text("Discard changes in this file (git checkout --)")
                                 .clicked()
                         {
@@ -233,10 +233,10 @@ pub fn render_git_panel(
                 ))
                 .size(10.8)
                 .strong()
-                .color(TEXT_SECONDARY),
+                .color(text_secondary()),
             );
             if ui
-                .add(egui::Button::new(RichText::new("Copy").size(10.0)).fill(BG_ELEVATED))
+                .add(egui::Button::new(RichText::new("Copy").size(10.0)).fill(bg_elevated()))
                 .clicked()
             {
                 ui.ctx().copy_text(snap.selected_diff.clone());
@@ -251,7 +251,7 @@ pub fn render_git_panel(
             });
     } else if snap.selected_file.is_some() {
         ui.add_space(4.0);
-        ui.label(RichText::new("(No text diff or untracked file)").size(10.5).color(ACCENT_INDIGO));
+        ui.label(RichText::new("(No text diff or untracked file)").size(10.5).color(accent_indigo()));
     }
 
     action

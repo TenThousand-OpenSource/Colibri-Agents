@@ -12,8 +12,8 @@ pub use skills_dropdown::render_chat_skills_dropdown;
 
 use crate::views::chat::{ChatAction, thinking_color};
 use crate::views::theme::{
-    ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, BG_CARD, BG_ELEVATED, BORDER_STRONG,
-    TEXT_MUTED, TEXT_SECONDARY,
+    accent_cyan, accent_emerald, accent_indigo, accent_rose, bg_card, bg_elevated, border_strong,
+    text_muted, text_secondary,
 };
 use colibri_ide_agent::{AgentSession, ExecutionPolicy, PromptAttachment, SpawnStrategy};
 use colibri_ide_core::{ColibriModel, LlmProvider, ThinkingMode};
@@ -53,8 +53,8 @@ pub fn render_composer(
     let mut action = None;
 
     egui::Frame::new()
-        .fill(BG_CARD)
-        .stroke(Stroke::new(1.0_f32, BORDER_STRONG))
+        .fill(bg_card())
+        .stroke(Stroke::new(1.0_f32, border_strong()))
         .corner_radius(CornerRadius::same(12))
         .inner_margin(egui::Margin::same(10))
         .show(ui, |ui| {
@@ -83,11 +83,11 @@ pub fn render_composer(
                                     "No models available for {prov_tag} — check token/server in ⚙ Settings"
                                 ))
                                 .size(11.5)
-                                .color(TEXT_MUTED),
+                                .color(text_muted()),
                             );
                         } else {
                             for m in models {
-                                let badge = if m.is_loaded { "● LIVE" } else { "○ DISK" };
+                                let badge = if m.is_loaded { "[LIVE]" } else { "[DISK]" };
                                 let label = if m.size_bytes > 0 {
                                     format!("{badge}  {}  [{} · {}]", m.display_name, m.family, m.size_gb_string())
                                 } else {
@@ -101,16 +101,16 @@ pub fn render_composer(
                     });
 
                 ui.separator();
-                ui.label(RichText::new("Thinking:").size(11.5).color(TEXT_MUTED));
+                ui.label(RichText::new("Thinking:").size(11.5).color(text_muted()));
                 for &mode in ThinkingMode::all() {
                     let active = session.thinking_mode == mode;
                     let btn = egui::Button::new(
                         RichText::new(mode.label())
                             .size(11.5)
                             .strong()
-                            .color(if active { Color32::WHITE } else { TEXT_SECONDARY }),
+                            .color(if active { Color32::WHITE } else { text_secondary() }),
                     )
-                    .fill(if active { thinking_color(mode) } else { BG_ELEVATED })
+                    .fill(if active { thinking_color(mode) } else { bg_elevated() })
                     .corner_radius(CornerRadius::same(7));
                     if ui.add(btn).on_hover_text(mode.description()).clicked() {
                         action = Some(ChatAction::SetThinking(mode));
@@ -123,7 +123,7 @@ pub fn render_composer(
                 ui.label(
                     RichText::new(format!("⚠ Model switch error: {}", colibri_ide_core::ellipsis(err, 120)))
                         .size(11.0)
-                        .color(ACCENT_ROSE),
+                        .color(accent_rose()),
                 )
                 .on_hover_text(err);
             }
@@ -192,13 +192,13 @@ pub fn render_composer(
 
             let mut now_focused = false;
             let input_stroke = if is_focused {
-                Stroke::new(1.2_f32, ACCENT_INDIGO)
+                Stroke::new(1.2_f32, accent_indigo())
             } else {
-                Stroke::new(1.0_f32, BORDER_STRONG)
+                Stroke::new(1.0_f32, border_strong())
             };
 
             egui::Frame::new()
-                .fill(Color32::from_rgb(11, 15, 25))
+                .fill(crate::views::theme::bg_canvas())
                 .stroke(input_stroke)
                 .corner_radius(CornerRadius::same(11))
                 .inner_margin(egui::Margin::symmetric(pad_x as i8, 5))
@@ -344,19 +344,19 @@ pub fn render_composer(
                             ),
                             None => "Max specialists Auto-Scale Swarm can recruit for one task".to_string(),
                         };
-                        ui.label(RichText::new("max agents:").size(11.0).color(TEXT_MUTED))
+                        ui.label(RichText::new("max agents:").size(11.0).color(text_muted()))
                             .on_hover_text(&tip);
                         ui.add(egui::DragValue::new(max_auto_agents).range(1..=max_cap))
                             .on_hover_text(&tip);
                         if let Some((_, reason)) = local_agent_cap {
-                            crate::views::theme::pill_badge(ui, reason, crate::views::theme::ACCENT_AMBER);
+                            crate::views::theme::pill_badge(ui, reason, crate::views::theme::accent_amber());
                         }
                     }
                     SpawnStrategy::FixedCount => {
-                        ui.label(RichText::new("agents:").size(11.0).color(TEXT_MUTED));
+                        ui.label(RichText::new("agents:").size(11.0).color(text_muted()));
                         ui.add(egui::DragValue::new(fixed_agent_count).range(1..=max_cap));
                         if let Some((_, reason)) = local_agent_cap {
-                            crate::views::theme::pill_badge(ui, reason, crate::views::theme::ACCENT_AMBER);
+                            crate::views::theme::pill_badge(ui, reason, crate::views::theme::accent_amber());
                         }
                     }
                     SpawnStrategy::Single => {}
@@ -373,7 +373,7 @@ pub fn render_composer(
                                     .strong()
                                     .color(Color32::WHITE),
                             )
-                            .fill(ACCENT_EMERALD)
+                            .fill(accent_emerald())
                             .corner_radius(CornerRadius::same(7)),
                         )
                         .on_hover_text("Live web search enabled for agents (click to turn off)")
@@ -392,9 +392,9 @@ pub fn render_composer(
                         egui::Button::new(
                             RichText::new(scr_lbl)
                                 .size(11.5)
-                                .color(if *attach_screen { Color32::WHITE } else { TEXT_SECONDARY }),
+                                .color(if *attach_screen { Color32::WHITE } else { text_secondary() }),
                         )
-                        .fill(if *attach_screen { ACCENT_CYAN } else { BG_ELEVATED }),
+                        .fill(if *attach_screen { accent_cyan() } else { bg_elevated() }),
                     )
                     .clicked()
                 {

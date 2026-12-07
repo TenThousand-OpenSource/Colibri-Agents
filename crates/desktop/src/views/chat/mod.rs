@@ -3,8 +3,8 @@ mod tool_cards;
 
 use crate::views::composer::render_composer;
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, ACCENT_VIOLET,
-    BG_CANVAS, BORDER_SUBTLE, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    self, accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_rose, accent_violet,
+    bg_canvas, border_subtle, text_muted, text_primary, text_secondary,
 };
 use colibri_ide_agent::{
     AgentFleet, AgentSession, AgentStatus, ExecutionPolicy, GraphStage, PromptAttachment,
@@ -267,32 +267,32 @@ fn render_agent_header(
         ui.horizontal_wrapped(|ui| {
             let dc = status_color(session.status);
             theme::status_dot(ui, dc, session.status.is_active());
-            ui.label(RichText::new(chat_title).size(13.0).strong().color(TEXT_PRIMARY));
+            ui.label(RichText::new(chat_title).size(13.0).strong().color(text_primary()));
             if ui.small_button("✏").on_hover_text("Rename this chat").clicked() {
                 action = Some(ChatAction::StartRenameChat);
             }
-            ui.label(RichText::new("/").size(13.0).color(TEXT_MUTED));
+            ui.label(RichText::new("/").size(13.0).color(text_muted()));
             let is_general = chat_snap.as_ref().is_none_or(colibri_ide_agent::ChatSession::is_general_view);
             if is_general {
                 let sp_cnt = chat_snap.as_ref().map(|c| c.specialist_count()).unwrap_or(0);
                 if sp_cnt == 0 {
-                    theme::pill_badge(ui, "Direct Chat", ACCENT_CYAN);
+                    theme::pill_badge(ui, "Direct Chat", accent_cyan());
                 } else {
-                    theme::pill_badge(ui, &format!("General Chat ({sp_cnt} agents)"), ACCENT_INDIGO);
+                    theme::pill_badge(ui, &format!("General Chat ({sp_cnt} agents)"), accent_indigo());
                 }
             } else {
-                ui.label(RichText::new(format!("🎯 {}", session.role)).size(14.0).strong().color(ACCENT_CYAN));
-                if ui.small_button("← All Agents").on_hover_text("Return to General Chat (team view)").clicked() {
+                ui.label(RichText::new(format!("🎯 {}", session.role)).size(14.0).strong().color(accent_cyan()));
+                if ui.small_button("< All Agents").on_hover_text("Return to General Chat (team view)").clicked() {
                     action = Some(ChatAction::FocusGeneralChat);
                 }
             }
             theme::pill_badge(ui, session.status.label(), dc);
             theme::pill_badge(ui, &format!("Thinking: {}", session.thinking_mode.label()), thinking_color(session.thinking_mode));
             if session.step_count > 0 {
-                theme::pill_badge(ui, &format!("Step {}", session.step_count), ACCENT_CYAN);
+                theme::pill_badge(ui, &format!("Step {}", session.step_count), accent_cyan());
             }
             if session.last_tps > 0.0 {
-                theme::pill_badge(ui, &format!("{:.1} tok/s", session.last_tps), ACCENT_EMERALD);
+                theme::pill_badge(ui, &format!("{:.1} tok/s", session.last_tps), accent_emerald());
             }
         });
 
@@ -317,9 +317,9 @@ fn render_agent_header(
                     egui::Button::new(
                         RichText::new(if plan_mode { "📋 Plan Mode: ON" } else { "📋 Plan Mode" })
                             .size(11.0)
-                            .color(if plan_mode { Color32::WHITE } else { TEXT_SECONDARY }),
+                            .color(if plan_mode { Color32::WHITE } else { text_secondary() }),
                     )
-                    .fill(if plan_mode { ACCENT_VIOLET } else { crate::views::theme::BG_ELEVATED }),
+                    .fill(if plan_mode { accent_violet() } else { crate::views::theme::bg_elevated() }),
                 )
                 .on_hover_text("Read-only research & implementation plan before editing files")
                 .clicked()
@@ -328,7 +328,7 @@ fn render_agent_header(
             }
             if awaiting_plan
                 && ui
-                    .add(egui::Button::new(RichText::new("✅ Approve & Execute Plan").size(11.0).color(Color32::WHITE)).fill(ACCENT_EMERALD))
+                    .add(egui::Button::new(RichText::new("✅ Approve & Execute Plan").size(11.0).color(Color32::WHITE)).fill(accent_emerald()))
                     .clicked()
             {
                 action = Some(ChatAction::ApprovePlan);
@@ -337,7 +337,7 @@ fn render_agent_header(
             // Live context usage updated on every user message, assistant reply, tool output & compaction
             if let (Some(used_tok), Some(limit_tok)) = (live_ctx_used, server_context_tokens.filter(|&c| c > 0)) {
                 let pct = (used_tok as f32 / limit_tok as f32) * 100.0;
-                let ctx_color = if pct > 80.0 { ACCENT_ROSE } else if pct > 55.0 { ACCENT_AMBER } else { TEXT_MUTED };
+                let ctx_color = if pct > 80.0 { accent_rose() } else if pct > 55.0 { accent_amber() } else { text_muted() };
                 ui.label(
                     RichText::new(format!(
                         "ctx {:.1}k/{:.1}k tok (in:{} out:{})",
@@ -355,15 +355,15 @@ fn render_agent_header(
                     RichText::new(format!("in:{total_prompt_tokens} out:{total_completion_tokens}"))
                         .size(10.5)
                         .monospace()
-                        .color(TEXT_MUTED),
+                        .color(text_muted()),
                 );
             }
-            if session.api_messages.len() > 6 && ui.small_button("🧹 Compact").on_hover_text("Summarize older turns to free context window").clicked() {
+            if session.api_messages.len() > 6 && ui.small_button("Compact").on_hover_text("Summarize older turns to free context window").clicked() {
                 action = Some(ChatAction::CompactContext(session.id.clone()));
             }
 
             if session.status.is_active() {
-                if ui.add(egui::Button::new(RichText::new("⏹ Stop").size(11.0).color(Color32::WHITE)).fill(ACCENT_ROSE)).clicked() {
+                if ui.add(egui::Button::new(RichText::new("⏹ Stop").size(11.0).color(Color32::WHITE)).fill(accent_rose())).clicked() {
                     action = Some(ChatAction::StopAgent(session.id.clone()));
                 }
             } else {
@@ -371,7 +371,7 @@ fn render_agent_header(
                     && ui
                         .add(
                             egui::Button::new(RichText::new("▶ Resume").size(11.0).strong().color(Color32::WHITE))
-                                .fill(ACCENT_EMERALD),
+                                .fill(accent_emerald()),
                         )
                         .on_hover_text("Continue from the exact step where this agent stopped")
                         .clicked()
@@ -386,11 +386,11 @@ fn render_agent_header(
         if !session.last_activity.is_empty() && session.last_activity != "Ready" {
             ui.add_space(3.0);
             let col = if session.last_error.is_some() {
-                ACCENT_ROSE
+                accent_rose()
             } else if session.status == AgentStatus::Queued {
-                ACCENT_AMBER
+                accent_amber()
             } else {
-                TEXT_MUTED
+                text_muted()
             };
             ui.label(RichText::new(&session.last_activity).size(10.5).color(col));
         }
@@ -414,33 +414,33 @@ fn render_task_queue_strip(ui: &mut Ui, queue: &[colibri_ide_agent::QueuedTask])
                     ))
                     .size(11.0)
                     .strong()
-                    .color(ACCENT_AMBER),
+                    .color(accent_amber()),
                 );
             });
             ui.add_space(3.0);
             for (idx, task) in queue.iter().enumerate() {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(format!("#{}", idx + 1)).monospace().size(11.0).color(ACCENT_AMBER));
+                    ui.label(RichText::new(format!("#{}", idx + 1)).monospace().size(11.0).color(accent_amber()));
                     ui.label(
                         RichText::new(colibri_ide_core::truncate_str(&task.prompt, 72))
                             .size(11.5)
-                            .color(TEXT_PRIMARY),
+                            .color(text_primary()),
                     );
                     if !task.attachments.is_empty() {
                         theme::pill_badge(
                             ui,
                             &format!("{} file(s)", task.attachments.len()),
-                            ACCENT_CYAN,
+                            accent_cyan(),
                         );
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button(RichText::new("×").color(ACCENT_ROSE)).on_hover_text("Remove from queue").clicked() {
+                        if ui.small_button(RichText::new("×").color(accent_rose())).on_hover_text("Remove from queue").clicked() {
                             action = Some(ChatAction::RemoveQueuedTask(task.id.clone()));
                         }
                         if ui
                             .add(
                                 egui::Button::new(RichText::new("↑ Send Now").size(10.5).strong().color(Color32::WHITE))
-                                    .fill(ACCENT_INDIGO)
+                                    .fill(accent_indigo())
                                     .corner_radius(CornerRadius::same(6)),
                             )
                             .on_hover_text("Launch this queued task immediately")
@@ -460,21 +460,21 @@ fn render_welcome(ui: &mut Ui, model_id: &str, online: bool) {
     ui.add_space(28.0);
     ui.vertical_centered(|ui| {
         egui::Frame::new()
-            .fill(BG_CANVAS)
-            .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+            .fill(bg_canvas())
+            .stroke(Stroke::new(1.0_f32, border_subtle()))
             .corner_radius(CornerRadius::same(14))
             .inner_margin(egui::Margin::same(22))
             .show(ui, |ui| {
-                ui.label(RichText::new("COLIBRI AGENTS").size(20.0).strong().color(ACCENT_INDIGO));
+                ui.label(RichText::new("COLIBRI AGENTS").size(20.0).strong().color(accent_indigo()));
                 ui.add_space(4.0);
-                ui.label(RichText::new("On-Demand Cross-Functional AI Company (Product · Design · Engineering · QA/DevOps · Marketing)").size(13.0).color(TEXT_SECONDARY));
+                ui.label(RichText::new("On-Demand Cross-Functional AI Company (Product · Design · Engineering · QA/DevOps · Marketing)").size(13.0).color(text_secondary()));
                 ui.add_space(12.0);
                 let msg = if online {
                     format!("Connected to Colibri · Active Model: {model_id}")
                 } else {
                     "Colibri offline — pick any local model below to launch it automatically".to_string()
                 };
-                theme::pill_badge(ui, &msg, if online { ACCENT_EMERALD } else { ACCENT_AMBER });
+                theme::pill_badge(ui, &msg, if online { accent_emerald() } else { accent_amber() });
                 ui.add_space(14.0);
                 ui.label(
                     RichText::new(
@@ -483,7 +483,7 @@ fn render_welcome(ui: &mut Ui, model_id: &str, online: bool) {
                          • Claude-compatible Skills (`/skill-name` & `SKILL.md`) + Auto-Scale Agent Swarm",
                     )
                     .size(12.2)
-                    .color(TEXT_MUTED),
+                    .color(text_muted()),
                 );
             });
     });
@@ -491,23 +491,23 @@ fn render_welcome(ui: &mut Ui, model_id: &str, online: bool) {
 
 pub fn status_color(status: AgentStatus) -> Color32 {
     match status {
-        AgentStatus::Idle | AgentStatus::Stopped => TEXT_MUTED,
-        AgentStatus::Queued => ACCENT_AMBER,
-        AgentStatus::Planning => ACCENT_VIOLET,
-        AgentStatus::Thinking | AgentStatus::AwaitingApproval => ACCENT_AMBER,
-        AgentStatus::Streaming => ACCENT_CYAN,
-        AgentStatus::RunningTool => ACCENT_INDIGO,
-        AgentStatus::Done => ACCENT_EMERALD,
-        AgentStatus::Error => ACCENT_ROSE,
+        AgentStatus::Idle | AgentStatus::Stopped => text_muted(),
+        AgentStatus::Queued => accent_amber(),
+        AgentStatus::Planning => accent_violet(),
+        AgentStatus::Thinking | AgentStatus::AwaitingApproval => accent_amber(),
+        AgentStatus::Streaming => accent_cyan(),
+        AgentStatus::RunningTool => accent_indigo(),
+        AgentStatus::Done => accent_emerald(),
+        AgentStatus::Error => accent_rose(),
     }
 }
 
 pub fn thinking_color(mode: ThinkingMode) -> Color32 {
     match mode {
-        ThinkingMode::Off => TEXT_MUTED,
-        ThinkingMode::Low => ACCENT_EMERALD,
-        ThinkingMode::Medium => ACCENT_CYAN,
-        ThinkingMode::High => ACCENT_INDIGO,
-        ThinkingMode::XHigh => ACCENT_AMBER,
+        ThinkingMode::Off => text_muted(),
+        ThinkingMode::Low => accent_emerald(),
+        ThinkingMode::Medium => accent_cyan(),
+        ThinkingMode::High => accent_indigo(),
+        ThinkingMode::XHigh => accent_amber(),
     }
 }

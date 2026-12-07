@@ -10,8 +10,8 @@ pub use explorer::{
 
 use crate::app::ColibriAgentApp;
 use crate::views::theme::{
-    ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, ACCENT_VIOLET, BG_CARD,
-    BORDER_SUBTLE,
+    accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_rose, accent_violet, bg_card,
+    border_subtle,
 };
 use colibri_ide_agent::{ChatSession, Department};
 use egui::{Color32, CornerRadius, RichText, Stroke};
@@ -20,12 +20,12 @@ use std::path::PathBuf;
 
 pub(super) fn dept_color(dept: Department) -> Color32 {
     match dept {
-        Department::Coordination => ACCENT_INDIGO,
-        Department::Product => ACCENT_AMBER,
-        Department::Design => ACCENT_VIOLET,
-        Department::Engineering => ACCENT_CYAN,
-        Department::QualityOps => ACCENT_EMERALD,
-        Department::Marketing => ACCENT_ROSE,
+        Department::Coordination => accent_indigo(),
+        Department::Product => accent_amber(),
+        Department::Design => accent_violet(),
+        Department::Engineering => accent_cyan(),
+        Department::QualityOps => accent_emerald(),
+        Department::Marketing => accent_rose(),
     }
 }
 
@@ -77,16 +77,16 @@ pub(super) fn clickable_card(
     let fill = if cfg.selected {
         cfg.selected_fill
     } else if hovered {
-        Color32::from_rgb(34, 38, 56)
+        crate::views::theme::bg_hover()
     } else {
-        BG_CARD
+        bg_card()
     };
     let stroke_color = if cfg.selected {
         cfg.selected_stroke
     } else if hovered {
         cfg.hover_stroke
     } else {
-        BORDER_SUBTLE
+        border_subtle()
     };
 
     let mut child_clicked = false;

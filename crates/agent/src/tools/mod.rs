@@ -1,5 +1,6 @@
 pub mod automation;
 pub mod dev;
+mod edit_match;
 pub mod fs;
 pub mod memory_proto;
 pub mod mobile;
@@ -191,6 +192,7 @@ impl ToolExecutor {
                 | "update_focus"
                 | "delegate_task"
                 | "post_team_message"
+                | "read_team_board"
                 | "consult_agent"
                 | "remember_user_preference"
                 | "ask_user"

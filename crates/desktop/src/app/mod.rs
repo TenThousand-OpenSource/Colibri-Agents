@@ -5,7 +5,7 @@ mod workspace_actions;
 pub use workspace_actions::scan_workspace_files;
 
 use crate::sidebar::WorkspaceExplorerState;
-use crate::views::browser::{BrowserSubTab, BrowserTextureCache};
+use crate::views::browser::{BrowserSubTab, BrowserTextureCache, NativeWebView};
 use crate::views::editor::FileEditorState;
 use crate::views::git::GitSnapshot;
 use crate::views::mobile::{MobileRightTab, MobileTextureCache};
@@ -18,7 +18,7 @@ use colibri_ide_agent::{
 use colibri_ide_core::{
     ColibriModel, GatewaySettings, LogLevel, LogStore, ThinkingMode,
 };
-use colibri_ide_llm::ColibriClient;
+use colibri_ide_llm::{ClaudeCliAuthStatus, ColibriClient};
 use colibri_ide_memory::{MemoryKind, default_data_dir};
 use colibri_ide_runtime::browser::TestingBrowser;
 use colibri_ide_runtime::monitor::SystemMonitor;
@@ -57,6 +57,10 @@ pub enum InspectorTab {
 pub struct AsyncSharedState {
     pub gateway: GatewaySettings,
     pub gateway_status_note: Option<String>,
+    pub gateway_busy: bool,
+    pub gateway_probe_seq: u64,
+    pub pending_gateway_token: Option<(colibri_ide_core::LlmProvider, String)>,
+    pub claude_cli_auth: ClaudeCliAuthStatus,
     pub models: Vec<ColibriModel>,
     pub selected_model_id: String,
     pub switching_model: Option<String>,
@@ -120,6 +124,8 @@ pub struct ColibriAgentApp {
     pub browser_api_method: String,
     pub browser_api_body: String,
     pub browser_cache: BrowserTextureCache,
+    pub native_webview: NativeWebView,
+    pub browser_native_rect: Option<egui::Rect>,
 
     pub selected_term_tab: String,
     pub term_cmd_input: String,
@@ -221,7 +227,7 @@ impl ColibriAgentApp {
         let gateway = GatewaySettings::load_or_default(&settings_path);
         let active_prof = gateway.active_profile();
         let backend_url = active_prof.base_url.clone();
-        let api_key = active_prof.api_key.clone();
+        let api_key = gateway.effective_api_key();
         let extra_model_dirs = gateway.extra_model_dirs.clone();
         let kv_slots = gateway.kv_slots;
         let ctx_len = gateway.ctx_len;
@@ -282,6 +288,8 @@ impl ColibriAgentApp {
             browser_api_method: "GET".to_string(),
             browser_api_body: String::new(),
             browser_cache: BrowserTextureCache::default(),
+            native_webview: NativeWebView::default(),
+            browser_native_rect: None,
             selected_term_tab,
             term_cmd_input: String::new(),
             term_history_cursor: None,

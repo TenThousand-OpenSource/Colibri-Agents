@@ -93,7 +93,7 @@ impl ToolExecutor {
         all.into_iter()
             .filter(|def| {
                 let name = def.pointer("/function/name").and_then(Value::as_str).unwrap_or("");
-                if matches!(name, "spawn_agent" | "delegate_task") && !is_coord {
+                if name == "spawn_agent" && !is_coord {
                     return false;
                 }
                 if is_non_engineering && matches!(name, "run_command" | "remember_user_preference" | "outline_file") {
@@ -306,6 +306,12 @@ impl ToolExecutor {
                     "message": { "type": "string" }
                 },
                 "required": ["message"]
+            })),
+            tool_def("read_team_board", "Read recent messages from the shared Team Discussion Board (decisions, design specs, marketing copy, critiques, and handoffs from teammates) plus active specialists in this chat.", json!({
+                "type": "object",
+                "properties": {
+                    "limit": { "type": "integer", "description": "Max recent messages to return (default 20)" }
+                }
             })),
             tool_def("consult_agent", "Consult a specialist colleague (recruited on-demand if not yet in the chat) to discuss the plan, get a design/marketing/architecture critique, or align before execution. Returns their reply immediately and logs the discussion on the Team Board.", json!({
                 "type": "object",

@@ -1,6 +1,6 @@
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, ACCENT_VIOLET,
-    BG_CARD, BG_ELEVATED, BORDER_SUBTLE, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    self, accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_rose, accent_violet,
+    bg_card, bg_elevated, border_subtle, text_muted, text_primary, text_secondary,
 };
 use colibri_ide_agent::FileCheckpoint;
 use colibri_ide_core::truncate_str;
@@ -40,21 +40,21 @@ pub fn render_memory_view(
         let (db_chats, db_mems, db_bytes) = memory.db_stats();
         let owner_count = memory.list_owner_memories().len();
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("🧠 SQLITE VECTOR MEMORY, OWNER PROFILE & CHECKPOINTS").size(14.0).strong().color(ACCENT_VIOLET));
+            ui.label(RichText::new("🧠 SQLITE VECTOR MEMORY, OWNER PROFILE & CHECKPOINTS").size(14.0).strong().color(accent_violet()));
             theme::pill_badge(
                 ui,
                 &format!("🗄 SQLite WAL+FTS5 · {db_chats} chats · {db_mems} mems · {:.1} KB", db_bytes as f64 / 1024.0),
-                ACCENT_EMERALD,
+                accent_emerald(),
             );
-            theme::pill_badge(ui, &format!("👤 Owner Profile: {owner_count} files"), ACCENT_AMBER);
+            theme::pill_badge(ui, &format!("👤 Owner Profile: {owner_count} files"), accent_amber());
             if ui
                 .add(
                     egui::Button::new(
                         RichText::new(if auto_learn_enabled { "✨ Auto-Learn: ON" } else { "✨ Auto-Learn: OFF" })
                             .size(11.0)
-                            .color(if auto_learn_enabled { Color32::WHITE } else { TEXT_SECONDARY }),
+                            .color(if auto_learn_enabled { Color32::WHITE } else { text_secondary() }),
                     )
-                    .fill(if auto_learn_enabled { ACCENT_EMERALD } else { BG_ELEVATED }),
+                    .fill(if auto_learn_enabled { accent_emerald() } else { bg_elevated() }),
                 )
                 .on_hover_text("Automatically learn your coding style, taste, and corrections from every prompt")
                 .clicked()
@@ -66,12 +66,12 @@ pub fn render_memory_view(
             }
             if let Some(ws) = workspace {
                 let (files, chunks) = memory.index_stats(ws);
-                theme::pill_badge(ui, &format!("{files} files · {chunks} chunks"), ACCENT_CYAN);
-                if ui.add(egui::Button::new(RichText::new("↻ Reindex Codebase").color(Color32::WHITE)).fill(ACCENT_INDIGO)).clicked() {
+                theme::pill_badge(ui, &format!("{files} files · {chunks} chunks"), accent_cyan());
+                if ui.add(egui::Button::new(RichText::new("↻ Reindex Codebase").color(Color32::WHITE)).fill(accent_indigo())).clicked() {
                     action = Some(MemoryAction::ReindexWorkspace);
                 }
             } else {
-                theme::pill_badge(ui, "No workspace selected", ACCENT_AMBER);
+                theme::pill_badge(ui, "No workspace selected", accent_amber());
             }
             if ui.small_button("📋 Copy pgvector SQL").on_hover_text("Copy optional PostgreSQL + pgvector DDL schema").clicked() {
                 ui.ctx().copy_text(PgVectorConfig::default().bootstrap_sql());
@@ -85,7 +85,7 @@ pub fn render_memory_view(
                 memory.owner_memory_dir().display()
             ))
             .size(11.0)
-            .color(TEXT_MUTED),
+            .color(text_muted()),
         );
     });
 
@@ -95,7 +95,7 @@ pub fn render_memory_view(
     ui.columns(2, |cols| {
         // Left column: Hybrid Code Search + Repo Map
         cols[0].group(|ui| {
-            ui.label(RichText::new("🔍 Hybrid BM25 + Vector Code Search").strong().color(ACCENT_CYAN));
+            ui.label(RichText::new("🔍 Hybrid BM25 + Vector Code Search").strong().color(accent_cyan()));
             ui.add(
                 egui::TextEdit::singleline(search_query)
                     .desired_width(f32::INFINITY)
@@ -111,12 +111,12 @@ pub fn render_memory_view(
                     if !search_query.trim().is_empty() {
                         let hits = memory.search_code(ws, search_query, 10);
                         if hits.is_empty() {
-                            ui.label(RichText::new("No indexed code matches. Click 'Reindex Codebase'.").color(TEXT_MUTED));
+                            ui.label(RichText::new("No indexed code matches. Click 'Reindex Codebase'.").color(text_muted()));
                         } else {
                             for h in hits {
                                 egui::Frame::new()
-                                    .fill(BG_CARD)
-                                    .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                                    .fill(bg_card())
+                                    .stroke(Stroke::new(1.0_f32, border_subtle()))
                                     .corner_radius(CornerRadius::same(6))
                                     .inner_margin(egui::Margin::same(8))
                                     .show(ui, |ui| {
@@ -124,27 +124,27 @@ pub fn render_memory_view(
                                             if ui.link(format!("{}:L{}-{}", h.rel_path, h.start_line, h.end_line)).clicked() {
                                                 action = Some(MemoryAction::OpenFile(ws.join(&h.rel_path)));
                                             }
-                                            theme::pill_badge(ui, &h.symbol, ACCENT_INDIGO);
-                                            ui.label(RichText::new(format!("{:.3}", h.score)).size(10.0).color(TEXT_MUTED));
+                                            theme::pill_badge(ui, &h.symbol, accent_indigo());
+                                            ui.label(RichText::new(format!("{:.3}", h.score)).size(10.0).color(text_muted()));
                                         });
-                                        ui.label(RichText::new(truncate_str(&h.snippet, 220)).monospace().size(10.5).color(TEXT_SECONDARY));
+                                        ui.label(RichText::new(truncate_str(&h.snippet, 220)).monospace().size(10.5).color(text_secondary()));
                                     });
                                 ui.add_space(4.0);
                             }
                         }
                     } else {
                         let map = memory.repo_map(ws, 8000);
-                        ui.label(RichText::new(map).monospace().size(11.0).color(TEXT_SECONDARY));
+                        ui.label(RichText::new(map).monospace().size(11.0).color(text_secondary()));
                     }
                 } else {
-                    ui.label(RichText::new("Select a workspace to index its structural Repo Map and semantic code chunks.").color(TEXT_MUTED));
+                    ui.label(RichText::new("Select a workspace to index its structural Repo Map and semantic code chunks.").color(text_muted()));
                 }
             });
         });
 
         // Right column: Owner Profile + Project Memory + File Checkpoints (Rewind)
         cols[1].group(|ui| {
-            ui.label(RichText::new("👤 Owner Profile & Project Memory").strong().color(ACCENT_EMERALD));
+            ui.label(RichText::new("👤 Owner Profile & Project Memory").strong().color(accent_emerald()));
             ui.horizontal_wrapped(|ui| {
                 egui::ComboBox::from_id_salt("mem_kind").selected_text(new_kind.label()).width(126.0).show_ui(ui, |ui| {
                     for k in [
@@ -160,7 +160,7 @@ pub fn render_memory_view(
                     }
                 });
                 ui.add(egui::TextEdit::singleline(new_title).desired_width(180.0).hint_text("Short rule / title..."));
-                if ui.add(egui::Button::new(RichText::new("+ Save").color(Color32::WHITE)).fill(ACCENT_EMERALD)).clicked()
+                if ui.add(egui::Button::new(RichText::new("+ Save").color(Color32::WHITE)).fill(accent_emerald())).clicked()
                     && !new_title.trim().is_empty()
                     && !new_content.trim().is_empty()
                 {
@@ -182,24 +182,24 @@ pub fn render_memory_view(
                 .max_height((avail_h * 0.44).max(120.0))
                 .show(ui, |ui| {
                 if entries.is_empty() {
-                    ui.label(RichText::new("No memories saved yet. Auto-Learn captures your taste & preferences from prompts automatically.").size(11.0).color(TEXT_MUTED));
+                    ui.label(RichText::new("No memories saved yet. Auto-Learn captures your taste & preferences from prompts automatically.").size(11.0).color(text_muted()));
                 } else {
                     for e in &entries {
                         let is_owner = e.workspace_key == colibri_ide_memory::OWNER_WORKSPACE_KEY;
-                        let badge_col = if is_owner { ACCENT_AMBER } else { ACCENT_VIOLET };
+                        let badge_col = if is_owner { accent_amber() } else { accent_violet() };
                         egui::Frame::new()
-                            .fill(BG_ELEVATED)
+                            .fill(bg_elevated())
                             .corner_radius(CornerRadius::same(6))
                             .inner_margin(egui::Margin::same(7))
                             .show(ui, |ui| {
                                 ui.horizontal_wrapped(|ui| {
                                     theme::pill_badge(ui, e.kind.label(), badge_col);
-                                    ui.label(RichText::new(&e.title).strong().size(11.5).color(TEXT_PRIMARY));
+                                    ui.label(RichText::new(&e.title).strong().size(11.5).color(text_primary()));
                                     if ui.small_button("×").on_hover_text("Delete memory").clicked() {
                                         action = Some(MemoryAction::DeleteMemory(e.id.clone()));
                                     }
                                 });
-                                ui.label(RichText::new(&e.content).size(11.0).color(TEXT_SECONDARY));
+                                ui.label(RichText::new(&e.content).size(11.0).color(text_secondary()));
                             });
                         ui.add_space(4.0);
                     }
@@ -207,20 +207,20 @@ pub fn render_memory_view(
             });
 
             ui.separator();
-            ui.label(RichText::new(format!("⏪ Chat File Checkpoints ({})", checkpoints.len())).strong().color(ACCENT_AMBER));
+            ui.label(RichText::new(format!("⏪ Chat File Checkpoints ({})", checkpoints.len())).strong().color(accent_amber()));
             egui::ScrollArea::vertical()
                 .id_salt("mem_cps")
                 .auto_shrink([false, false])
                 .max_height((avail_h * 0.28).max(80.0))
                 .show(ui, |ui| {
                 if checkpoints.is_empty() {
-                    ui.label(RichText::new("Checkpoints are recorded automatically before every agent file edit.").size(11.0).color(TEXT_MUTED));
+                    ui.label(RichText::new("Checkpoints are recorded automatically before every agent file edit.").size(11.0).color(text_muted()));
                 } else {
                     for cp in checkpoints.iter().rev() {
                         ui.horizontal_wrapped(|ui| {
-                            ui.label(RichText::new(cp.created_at.format("%H:%M:%S").to_string()).monospace().size(10.5).color(TEXT_MUTED));
-                            ui.label(RichText::new(&cp.label).size(11.0).color(TEXT_PRIMARY));
-                            if ui.add(egui::Button::new(RichText::new("⏪ Rewind").size(10.5).color(Color32::WHITE)).fill(ACCENT_ROSE)).clicked() {
+                            ui.label(RichText::new(cp.created_at.format("%H:%M:%S").to_string()).monospace().size(10.5).color(text_muted()));
+                            ui.label(RichText::new(&cp.label).size(11.0).color(text_primary()));
+                            if ui.add(egui::Button::new(RichText::new("⏪ Rewind").size(10.5).color(Color32::WHITE)).fill(accent_rose())).clicked() {
                                 action = Some(MemoryAction::RewindCheckpoint(cp.id.clone()));
                             }
                         });

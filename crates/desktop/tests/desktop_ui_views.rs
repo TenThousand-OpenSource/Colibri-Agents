@@ -91,7 +91,20 @@ fn headless_egui_renders_all_eight_views_cleanly() {
             let _ = colibri_agentic_ide::views::team_board::render_team_board_view(ui, Some(&chat_sess));
             let _ = colibri_agentic_ide::views::git::render_git_panel(ui, Some(&ws), &git_snap, &mut git_draft);
             progress::render_live_progress_widget(ui, &chat_sess, Some(&session));
-            let _ = browser::render_browser_view(ui, &br, &mut bc, &mut bu, &mut bti, &mut bs, &mut bv, &mut am, &mut ab);
+            let native_wv = browser::NativeWebView::default();
+            let _ = browser::render_browser_view(
+                ui,
+                &br,
+                &native_wv,
+                &mut bc,
+                &mut bu,
+                &mut bti,
+                &mut bs,
+                &mut bv,
+                &mut am,
+                &mut ab,
+                Some(&ws),
+            );
             let _ = terminal::render_terminal_view(ui, &term, &[], &mut tt, &mut ti, &mut th);
             let _ = skills::render_skills_view(ui, &sk_list, &overridden, &chat_sess.title, &mut edit_per_chat, &mut sn, &mut sf, &mut sd);
             let _ = memory::render_memory_view(ui, fleet.memory(), true, Some(&ws), &[], &mut mq, &mut mk, &mut mt, &mut mc);
@@ -419,6 +432,15 @@ fn attachments_at_mentions_syntax_git_team_board_thinking_off_and_diff_review() 
     );
     assert!(!out.shapes.is_empty());
 
+    // Adaptive Light & Dark palette switching stays crisp and high-contrast in both modes
+    use colibri_ide_core::UiThemeMode;
+    colibri_agentic_ide::views::theme::sync_active_theme(&ui_ctx, UiThemeMode::Light);
+    assert!(!colibri_agentic_ide::views::theme::is_dark());
+    assert_eq!(colibri_agentic_ide::views::theme::bg_card(), egui::Color32::WHITE);
+    assert!(colibri_agentic_ide::views::theme::text_primary().r() < 40);
+    colibri_agentic_ide::views::theme::sync_active_theme(&ui_ctx, UiThemeMode::Dark);
+    assert!(colibri_agentic_ide::views::theme::is_dark());
+    assert!(colibri_agentic_ide::views::theme::text_primary().r() > 200);
 
     let _ = std::fs::remove_dir_all(&ws);
 }

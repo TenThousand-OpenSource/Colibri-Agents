@@ -4,8 +4,8 @@
 use super::skills_dropdown::render_skills_filter_panel;
 use crate::views::chat::ChatAction;
 use crate::views::theme::{
-    ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_VIOLET, BG_ELEVATED, TEXT_MUTED,
-    TEXT_PRIMARY, TEXT_SECONDARY,
+    accent_cyan, accent_emerald, accent_indigo, accent_violet, bg_elevated, border_strong,
+    border_subtle, text_muted, text_primary, text_secondary,
 };
 use colibri_ide_core::ThinkingMode;
 use colibri_ide_runtime::skills::Skill;
@@ -37,20 +37,20 @@ pub fn render_composer_plus_menu(
         .on_hover_text("Attach files/images, toggle Web Research & Reasoning, manage Skills");
 
     let fill = if is_open {
-        Color32::from_rgba_unmultiplied(ACCENT_INDIGO.r(), ACCENT_INDIGO.g(), ACCENT_INDIGO.b(), 46)
+        Color32::from_rgba_unmultiplied(accent_indigo().r(), accent_indigo().g(), accent_indigo().b(), 36)
     } else if resp.hovered() {
-        Color32::from_rgb(44, 50, 76)
+        crate::views::theme::bg_hover()
     } else {
-        Color32::from_rgb(24, 30, 48)
+        bg_elevated()
     };
     let stroke_col = if is_open {
-        ACCENT_INDIGO
+        accent_indigo()
     } else if *web_research {
-        ACCENT_EMERALD
+        accent_emerald()
     } else if resp.hovered() {
-        Color32::from_rgb(90, 98, 138)
+        border_strong()
     } else {
-        Color32::from_rgb(44, 52, 78)
+        border_subtle()
     };
     let painter = ui.painter();
     painter.rect(
@@ -63,12 +63,16 @@ pub fn render_composer_plus_menu(
 
     let c = rect.center();
     let arm = 5.2_f32;
-    let icon_col = if is_open || resp.hovered() { Color32::WHITE } else { TEXT_PRIMARY };
+    let icon_col = if is_open {
+        accent_indigo()
+    } else {
+        text_primary()
+    };
     painter.line_segment([egui::pos2(c.x - arm, c.y), egui::pos2(c.x + arm, c.y)], Stroke::new(1.7_f32, icon_col));
     painter.line_segment([egui::pos2(c.x, c.y - arm), egui::pos2(c.x, c.y + arm)], Stroke::new(1.7_f32, icon_col));
 
     if has_active_opts {
-        let dot_col = if *web_research { ACCENT_EMERALD } else { ACCENT_CYAN };
+        let dot_col = if *web_research { accent_emerald() } else { accent_cyan() };
         painter.circle_filled(egui::pos2(rect.max.x - 6.0, rect.min.y + 6.0), 3.0, dot_col);
     }
 
@@ -95,7 +99,7 @@ pub fn render_composer_plus_menu(
             } else {
                 "Images, code, text".to_string()
             };
-            let attach_right_col = if attachments_count > 0 { ACCENT_CYAN } else { TEXT_MUTED };
+            let attach_right_col = if attachments_count > 0 { accent_cyan() } else { text_muted() };
             if plus_menu_row(ui, "attach", "Attach a document", None, &attach_right, attach_right_col, None) {
                 action = Some(ChatAction::PickAttachments);
                 ui.memory_mut(|m| m.close_popup());
@@ -106,16 +110,16 @@ pub fn render_composer_plus_menu(
             ui.add_space(3.0);
 
             // 2. Web Research On/Off
-            let (web_lbl, web_col) = if *web_research { ("On", ACCENT_EMERALD) } else { ("Off", TEXT_MUTED) };
+            let (web_lbl, web_col) = if *web_research { ("On", accent_emerald()) } else { ("Off", text_muted()) };
             if plus_menu_row(ui, "web", "Web Research", None, web_lbl, web_col, None) {
                 *web_research = !*web_research;
             }
 
             // 3. Reasoning On/Off (synced directly with ThinkingMode)
             let (reas_lbl, reas_col) = if reasoning_on {
-                (format!("On ({})", current_thinking.label()), ACCENT_EMERALD)
+                (format!("On ({})", current_thinking.label()), accent_emerald())
             } else {
-                ("Off".to_string(), TEXT_MUTED)
+                ("Off".to_string(), text_muted())
             };
             if plus_menu_row(ui, "reasoning", "Reasoning", None, &reas_lbl, reas_col, None) {
                 let next_mode = if reasoning_on {
@@ -148,9 +152,9 @@ pub fn render_composer_plus_menu(
                 ui,
                 "skills",
                 "Skills",
-                strict_badge_text.as_deref().map(|t| (t, ACCENT_EMERALD)),
+                strict_badge_text.as_deref().map(|t| (t, accent_emerald())),
                 &sk_right,
-                ACCENT_VIOLET,
+                accent_violet(),
                 strict_tip.as_deref(),
             ) {
                 skills_open = !skills_open;
@@ -195,11 +199,11 @@ fn plus_menu_row(
     let painter = ui.painter();
 
     if resp.hovered() {
-        painter.rect_filled(rect, CornerRadius::same(7), BG_ELEVATED);
+        painter.rect_filled(rect, CornerRadius::same(7), bg_elevated());
     }
 
     let ic = egui::pos2(rect.min.x + 16.0, rect.center().y);
-    let ic_col = if resp.hovered() { Color32::WHITE } else { TEXT_SECONDARY };
+    let ic_col = if resp.hovered() { text_primary() } else { text_secondary() };
     match icon_kind {
         "attach" => {
             let doc = egui::Rect::from_center_size(ic, egui::vec2(11.0, 14.0));
@@ -230,21 +234,21 @@ fn plus_menu_row(
             );
         }
         _ => {
-            painter.line_segment([egui::pos2(ic.x - 5.5, ic.y), egui::pos2(ic.x + 5.5, ic.y)], Stroke::new(1.4_f32, ACCENT_VIOLET));
-            painter.line_segment([egui::pos2(ic.x, ic.y - 5.5), egui::pos2(ic.x, ic.y + 5.5)], Stroke::new(1.4_f32, ACCENT_VIOLET));
+            painter.line_segment([egui::pos2(ic.x - 5.5, ic.y), egui::pos2(ic.x + 5.5, ic.y)], Stroke::new(1.4_f32, accent_violet()));
+            painter.line_segment([egui::pos2(ic.x, ic.y - 5.5), egui::pos2(ic.x, ic.y + 5.5)], Stroke::new(1.4_f32, accent_violet()));
         }
     }
 
     let title_galley = painter.layout_no_wrap(
         title.to_string(),
         egui::FontId::proportional(13.0),
-        if resp.hovered() { Color32::WHITE } else { TEXT_PRIMARY },
+        text_primary(),
     );
     let title_w = title_galley.size().x;
     painter.galley(
         egui::pos2(rect.min.x + 34.0, rect.center().y - title_galley.size().y * 0.5),
         title_galley,
-        TEXT_PRIMARY,
+        text_primary(),
     );
 
     if let Some((badge_txt, badge_col)) = badge {

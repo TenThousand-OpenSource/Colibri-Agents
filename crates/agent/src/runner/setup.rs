@@ -64,14 +64,31 @@ impl AgentFleet {
         };
 
         let is_delegated = delegated_by.is_some();
-        let fast_casual_turn = !is_delegated
+        let prompt_hint = new_user_prompt.clone().unwrap_or_default();
+        let candidate_fast_casual = !is_delegated
             && new_user_prompt
                 .as_deref()
                 .is_some_and(is_casual_or_simple_prompt)
             && settings.attachments.is_empty()
             && !settings.attach_screen
             && !settings.web_research;
-        let prompt_hint = new_user_prompt.clone().unwrap_or_default();
+
+        // Never strip tools from a recruited specialist or an agent already mid-project!
+        let fast_casual_turn = candidate_fast_casual && {
+            let chats_guard = self.chats.lock().unwrap();
+            chats_guard
+                .iter()
+                .find(|c| c.id == chat_id)
+                .is_some_and(|c| {
+                    c.agents.len() <= 1
+                        && c.agents
+                            .iter()
+                            .find(|a| a.id == agent_id)
+                            .is_some_and(|a| {
+                                crate::roster::is_coordinator_role(&a.role) && a.step_count == 0
+                            })
+                })
+        };
 
         let sec_hooks = SecurityAndHooksConfig::load_for_workspace(&settings.workspace);
         let project_rules = if fast_casual_turn {

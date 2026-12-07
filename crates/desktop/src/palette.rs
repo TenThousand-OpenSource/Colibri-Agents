@@ -1,5 +1,5 @@
 use crate::app::{ColibriAgentApp, MainTab};
-use crate::views::theme::{ACCENT_CYAN, ACCENT_INDIGO, ACCENT_ROSE, BG_CARD, TEXT_MUTED, TEXT_PRIMARY};
+use crate::views::theme::{accent_cyan, accent_indigo, accent_rose, bg_card, text_muted, text_primary};
 use colibri_ide_agent::ChatSession;
 use egui::{Color32, CornerRadius, RichText, Stroke};
 
@@ -34,8 +34,8 @@ pub fn render_command_palette(
         .min_width(440.0)
         .frame(
             egui::Frame::window(&ctx.style())
-                .fill(BG_CARD)
-                .stroke(Stroke::new(1.5_f32, ACCENT_INDIGO))
+                .fill(bg_card())
+                .stroke(Stroke::new(1.5_f32, accent_indigo()))
                 .corner_radius(CornerRadius::same(12))
                 .inner_margin(egui::Margin::same(12)),
         )
@@ -75,7 +75,7 @@ pub fn render_command_palette(
                     if !q.is_empty() && !label.to_lowercase().contains(&q) && !id.contains(&q) {
                         continue;
                     }
-                    if ui.selectable_label(false, RichText::new(label).size(12.5).color(TEXT_PRIMARY)).clicked() {
+                    if ui.selectable_label(false, RichText::new(label).size(12.5).color(text_primary())).clicked() {
                         match id {
                             "new_chat" => {
                                 let ws = app.workspace.clone();
@@ -128,7 +128,7 @@ pub fn render_command_palette(
                 }
 
                 ui.separator();
-                ui.label(RichText::new("Switch Chat").size(10.5).color(TEXT_MUTED));
+                ui.label(RichText::new("Switch Chat").size(10.5).color(text_muted()));
                 for c in chats {
                     if !q.is_empty() && !c.title.to_lowercase().contains(&q) {
                         continue;
@@ -136,7 +136,7 @@ pub fn render_command_palette(
                     if ui
                         .selectable_label(
                             c.id == app.selected_chat_id,
-                            RichText::new(format!("💬 {}  ({})", c.title, c.workspace_label())).size(12.0).color(ACCENT_CYAN),
+                            RichText::new(format!("💬 {}  ({})", c.title, c.workspace_label())).size(12.0).color(accent_cyan()),
                         )
                         .clicked()
                     {
@@ -149,9 +149,9 @@ pub fn render_command_palette(
 
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Esc to close").size(10.5).color(TEXT_MUTED));
+                ui.label(RichText::new("Esc to close").size(10.5).color(text_muted()));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new(RichText::new("Close").color(Color32::WHITE)).fill(ACCENT_ROSE)).clicked() {
+                    if ui.add(egui::Button::new(RichText::new("Close").color(Color32::WHITE)).fill(accent_rose())).clicked() {
                         close = true;
                     }
                 });

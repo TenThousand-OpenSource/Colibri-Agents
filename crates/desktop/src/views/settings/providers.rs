@@ -2,10 +2,10 @@
 
 use super::SettingsAction;
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_VIOLET, BG_CARD,
-    BORDER_SUBTLE, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    self, accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_violet, bg_card,
+    border_subtle, text_muted, text_primary, text_secondary,
 };
-use colibri_ide_core::{GatewaySettings, LlmProvider};
+use colibri_ide_core::{ClaudeAuthMode, GatewaySettings, LlmProvider};
 use egui::{Color32, CornerRadius, RichText, Stroke, Ui};
 
 /// Renders a standard `theme::card_frame()` forced cleanly to 100% of `page_w`.
@@ -51,11 +51,11 @@ pub(super) fn render_provider_grid(
                 let fill = if selected {
                     Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 38)
                 } else {
-                    BG_CARD
+                    bg_card()
                 };
                 let stroke = Stroke::new(
                     if selected { 1.5_f32 } else { 1.0_f32 },
-                    if selected { accent } else { BORDER_SUBTLE },
+                    if selected { accent } else { border_subtle() },
                 );
 
                 let resp = ui
@@ -77,28 +77,37 @@ pub(super) fn render_provider_grid(
                                     ui.horizontal(|ui| {
                                         theme::status_dot(
                                             ui,
-                                            if selected { accent } else { TEXT_MUTED },
+                                            if selected { accent } else { text_muted() },
                                             selected,
                                         );
                                         ui.label(
                                             RichText::new(prov.short_name())
                                                 .size(12.5)
                                                 .strong()
-                                                .color(if selected { Color32::WHITE } else { TEXT_PRIMARY }),
+                                                .color(if selected {
+                                                    if theme::is_dark() { Color32::WHITE } else { accent }
+                                                } else {
+                                                    text_primary()
+                                                }),
                                         );
                                         ui.with_layout(
                                             egui::Layout::right_to_left(egui::Align::Center),
                                             |ui| {
                                                 if selected {
                                                     theme::pill_badge(ui, "ACTIVE", accent);
+                                                } else if prov == LlmProvider::AnthropicClaude
+                                                    && gateway.claude_auth_mode
+                                                        == ClaudeAuthMode::ClaudeCodeSubscription
+                                                {
+                                                    theme::pill_badge(ui, "Claude Sub", accent_amber());
                                                 } else if prov.requires_api_key() {
                                                     if has_token {
-                                                        theme::pill_badge(ui, "Key Set", ACCENT_EMERALD);
+                                                        theme::pill_badge(ui, "Key Set", accent_emerald());
                                                     } else {
                                                         theme::pill_badge(ui, "Token", Color32::from_rgb(129, 140, 248));
                                                     }
                                                 } else if prov == LlmProvider::Colibri {
-                                                    theme::pill_badge(ui, "Default", ACCENT_INDIGO);
+                                                    theme::pill_badge(ui, "Default", accent_indigo());
                                                 }
                                             },
                                         );
@@ -112,7 +121,7 @@ pub(super) fn render_provider_grid(
                                             RichText::new(colibri_ide_core::ellipsis(&prof.base_url, max_chars))
                                                 .monospace()
                                                 .size(10.2)
-                                                .color(if selected { TEXT_SECONDARY } else { TEXT_MUTED }),
+                                                .color(if selected { text_secondary() } else { text_muted() }),
                                         )
                                         .truncate(),
                                     );
@@ -134,11 +143,11 @@ pub(super) fn render_provider_grid(
 
 pub fn provider_accent(provider: LlmProvider) -> Color32 {
     match provider {
-        LlmProvider::Colibri => ACCENT_INDIGO,
-        LlmProvider::Ollama | LlmProvider::LlamaCpp | LlmProvider::LmStudio | LlmProvider::CustomLocal => ACCENT_CYAN,
-        LlmProvider::OpenAi => ACCENT_EMERALD,
-        LlmProvider::AnthropicClaude => ACCENT_AMBER,
+        LlmProvider::Colibri => accent_indigo(),
+        LlmProvider::Ollama | LlmProvider::LlamaCpp | LlmProvider::LmStudio | LlmProvider::CustomLocal => accent_cyan(),
+        LlmProvider::OpenAi => accent_emerald(),
+        LlmProvider::AnthropicClaude => accent_amber(),
         LlmProvider::DeepSeek => Color32::from_rgb(56, 189, 248),
-        LlmProvider::Gemini => ACCENT_VIOLET,
+        LlmProvider::Gemini => accent_violet(),
     }
 }

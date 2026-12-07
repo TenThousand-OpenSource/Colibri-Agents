@@ -4,6 +4,64 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum ClaudeAuthMode {
+    #[default]
+    ApiKey,
+    ClaudeCodeSubscription,
+}
+
+impl ClaudeAuthMode {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::ApiKey => "Anthropic API Key",
+            Self::ClaudeCodeSubscription => "Claude Code Subscription",
+        }
+    }
+}
+
+/// Sentinel passed as `api_key` to `ColibriClient` when `AnthropicClaude` is configured
+/// to authenticate via the official Claude Code CLI subscription instead of an API key.
+pub const CLAUDE_CODE_SUBSCRIPTION_SENTINEL: &str = "__claude_code_subscription__";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum UiThemeMode {
+    #[default]
+    System,
+    Dark,
+    Light,
+}
+
+impl UiThemeMode {
+    pub fn all() -> &'static [Self] {
+        &[Self::System, Self::Light, Self::Dark]
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::System => Self::Light,
+            Self::Light => Self::Dark,
+            Self::Dark => Self::System,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::System => "Auto",
+            Self::Dark => "Dark",
+            Self::Light => "Light",
+        }
+    }
+
+    pub fn icon(self) -> &'static str {
+        match self {
+            Self::System => "◐",
+            Self::Dark => "☾",
+            Self::Light => "☀",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize)]
 pub enum LlmProvider {
     #[default]
@@ -147,6 +205,125 @@ impl LlmProvider {
             .iter()
             .find_map(|var| std::env::var(var).ok().filter(|v| !v.trim().is_empty()))
     }
+
+    /// Thoroughly resolves an API token for this provider from:
+    /// 1. Current process environment variables,
+    /// 2. Workspace `.env.local` / `.env` and `~/.env` files,
+    /// 3. User login shell environment (macOS/Linux GUI apps don't inherit `~/.zshrc` exports).
+    ///
+    /// Returns `(token, human_readable_source)`.
+    pub fn resolve_env_token_with_source(
+        self,
+        workspace: Option<&Path>,
+        probe_login_shell: bool,
+    ) -> Option<(String, String)> {
+        let keys = self.env_key_names();
+
+        // 1. Process environment
+        for &var in keys {
+            if let Ok(val) = std::env::var(var)
+                && !val.trim().is_empty()
+            {
+                return Some((val.trim().to_string(), format!("ENV {var}")));
+            }
+        }
+
+        // 2. Dotenv files (workspace `.env.local`, workspace `.env`, `~/.env`)
+        let mut dotenv_candidates: Vec<(PathBuf, &'static str)> = Vec::new();
+        if let Some(ws) = workspace {
+            dotenv_candidates.push((ws.join(".env.local"), ".env.local"));
+            dotenv_candidates.push((ws.join(".env"), ".env"));
+        }
+        if let Some(home) = dirs::home_dir() {
+            dotenv_candidates.push((home.join(".env"), "~/.env"));
+        }
+        for (path, label) in dotenv_candidates {
+            if let Ok(contents) = std::fs::read_to_string(&path)
+                && let Some((var, val)) = parse_dotenv_keys(&contents, keys)
+            {
+                return Some((val, format!("{label} ({var})")));
+            }
+        }
+
+        // 3. Login shell environment (handles macOS GUI apps where `~/.zshrc` is not inherited)
+        if probe_login_shell && let Some(found) = probe_login_shell_env(keys) {
+            return Some(found);
+        }
+
+        None
+    }
+}
+
+fn parse_dotenv_keys(contents: &str, keys: &[&str]) -> Option<(String, String)> {
+    for raw_line in contents.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let stripped = line.strip_prefix("export ").map(str::trim).unwrap_or(line);
+        let Some((k, v)) = stripped.split_once('=') else {
+            continue;
+        };
+        let k = k.trim();
+        if !keys.contains(&k) {
+            continue;
+        }
+        let val = v.trim();
+        let unquoted = if (val.starts_with('"') && val.ends_with('"') && val.len() >= 2)
+            || (val.starts_with('\'') && val.ends_with('\'') && val.len() >= 2)
+        {
+            &val[1..val.len() - 1]
+        } else {
+            val.split(" #").next().unwrap_or(val).trim()
+        };
+        if !unquoted.is_empty() {
+            return Some((k.to_string(), unquoted.to_string()));
+        }
+    }
+    None
+}
+
+#[cfg(unix)]
+fn probe_login_shell_env(keys: &[&str]) -> Option<(String, String)> {
+    let shell = std::env::var("SHELL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "/bin/zsh".to_string());
+    // Emit safe KEY=VAL lines for ONLY the requested provider env variable names.
+    let script = keys
+        .iter()
+        .map(|k| format!("if [ -n \"${{{k}}}\" ]; then printf '%s=%s\\n' '{k}' \"${{{k}}}\"; fi"))
+        .collect::<Vec<_>>()
+        .join("; ");
+    // Try interactive-login then login shell (zsh reads `.zshrc` on `-i` and `.zprofile` on `-l`).
+    for flag in ["-lic", "-lc"] {
+        let Ok(out) = std::process::Command::new(&shell)
+            .args([flag, &script])
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .output()
+        else {
+            continue;
+        };
+        if !out.status.success() {
+            continue;
+        }
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        for line in stdout.lines() {
+            if let Some((k, v)) = line.split_once('=')
+                && keys.contains(&k.trim())
+                && !v.trim().is_empty()
+            {
+                return Some((v.trim().to_string(), format!("login shell ({})", k.trim())));
+            }
+        }
+    }
+    None
+}
+
+#[cfg(not(unix))]
+fn probe_login_shell_env(_keys: &[&str]) -> Option<(String, String)> {
+    None
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -184,6 +361,10 @@ pub struct GatewaySettings {
     pub temperature: f32,
     #[serde(default)]
     pub extra_model_dirs: Vec<PathBuf>,
+    #[serde(default)]
+    pub theme_mode: UiThemeMode,
+    #[serde(default)]
+    pub claude_auth_mode: ClaudeAuthMode,
 }
 
 fn default_kv_slots() -> usize { 1 }
@@ -212,6 +393,8 @@ impl Default for GatewaySettings {
             gpu_mode: default_gpu_mode(),
             temperature: default_temperature(),
             extra_model_dirs: Vec::new(),
+            theme_mode: UiThemeMode::System,
+            claude_auth_mode: ClaudeAuthMode::ApiKey,
         }
     }
 }
@@ -228,11 +411,27 @@ impl GatewaySettings {
         self.profile(self.active_provider)
     }
 
-    pub fn active_profile_mut(&mut self) -> &mut ProviderProfile {
-        let p = self.active_provider;
+    /// Returns the effective credential for the active provider:
+    /// when `AnthropicClaude` uses `ClaudeCodeSubscription`, returns the dedicated
+    /// subscription sentinel (mutually exclusive with any stored API key).
+    pub fn effective_api_key(&self) -> String {
+        if self.active_provider == LlmProvider::AnthropicClaude
+            && self.claude_auth_mode == ClaudeAuthMode::ClaudeCodeSubscription
+        {
+            CLAUDE_CODE_SUBSCRIPTION_SENTINEL.to_string()
+        } else {
+            self.active_profile().api_key
+        }
+    }
+
+    pub fn profile_mut(&mut self, provider: LlmProvider) -> &mut ProviderProfile {
         self.profiles
-            .entry(p)
-            .or_insert_with(|| ProviderProfile::default_for(p))
+            .entry(provider)
+            .or_insert_with(|| ProviderProfile::default_for(provider))
+    }
+
+    pub fn active_profile_mut(&mut self) -> &mut ProviderProfile {
+        self.profile_mut(self.active_provider)
     }
 
     pub fn load_or_default(path: &Path) -> Self {

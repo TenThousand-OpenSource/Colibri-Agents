@@ -5,8 +5,8 @@ use super::engine::{
 };
 use super::fullscreen::render_workspace_search_panel;
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, ACCENT_VIOLET,
-    BG_CARD, BG_ELEVATED, BORDER_SUBTLE, TEXT_MUTED, TEXT_SECONDARY,
+    self, accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_rose, accent_violet,
+    bg_card, bg_elevated, border_subtle, text_muted, text_secondary,
 };
 use egui::{Color32, CornerRadius, RichText, Stroke};
 use std::path::Path;
@@ -24,7 +24,7 @@ pub fn render_compact_editor(
         if ui
             .add(
                 egui::Button::new(RichText::new("⤢ Focus IDE").size(11.0).strong().color(Color32::WHITE))
-                    .fill(ACCENT_INDIGO)
+                    .fill(accent_indigo())
                     .corner_radius(CornerRadius::same(6)),
             )
             .on_hover_text("Open full-screen IDE overlay (Cmd+Shift+E)")
@@ -33,13 +33,13 @@ pub fn render_compact_editor(
             state.fullscreen = true;
         }
 
-        let ws_btn_fill = if state.ws_search_open { ACCENT_VIOLET } else { BG_ELEVATED };
+        let ws_btn_fill = if state.ws_search_open { accent_violet() } else { bg_elevated() };
         if ui
             .add(
                 egui::Button::new(
                     RichText::new("🔎 Files")
                         .size(11.0)
-                        .color(if state.ws_search_open { Color32::WHITE } else { TEXT_SECONDARY }),
+                        .color(if state.ws_search_open { Color32::WHITE } else { text_secondary() }),
                 )
                 .fill(ws_btn_fill)
                 .corner_radius(CornerRadius::same(6)),
@@ -53,7 +53,7 @@ pub fn render_compact_editor(
             }
         }
 
-        ui.checkbox(&mut state.auto_save, RichText::new("Auto-Save").size(10.8).color(TEXT_SECONDARY))
+        ui.checkbox(&mut state.auto_save, RichText::new("Auto-Save").size(10.8).color(text_secondary()))
             .on_hover_text("Automatically save edits 1.2s after typing stops (or use Save / Cmd+S)");
     });
 
@@ -70,7 +70,7 @@ pub fn render_compact_editor(
         ui.label(
             RichText::new("Click any file in Workspace Files or open Focus IDE (⤢) to edit files, find & replace.")
                 .size(11.8)
-                .color(TEXT_MUTED),
+                .color(text_muted()),
         );
         return action;
     }
@@ -110,17 +110,17 @@ pub fn render_editor_toolbar_and_body(
             RichText::new(title)
                 .size(if is_fullscreen { 13.0 } else { 12.0 })
                 .strong()
-                .color(if dirty { ACCENT_AMBER } else { ACCENT_CYAN }),
+                .color(if dirty { accent_amber() } else { accent_cyan() }),
         );
 
-        let save_fill = if dirty { ACCENT_EMERALD } else { BG_ELEVATED };
+        let save_fill = if dirty { accent_emerald() } else { bg_elevated() };
         if ui
             .add_enabled(
                 dirty,
                 egui::Button::new(
                     RichText::new("💾 Save")
                         .size(11.0)
-                        .color(if dirty { Color32::WHITE } else { TEXT_MUTED }),
+                        .color(if dirty { Color32::WHITE } else { text_muted() }),
                 )
                 .fill(save_fill)
                 .corner_radius(CornerRadius::same(6)),
@@ -145,9 +145,9 @@ pub fn render_editor_toolbar_and_body(
                 egui::Button::new(
                     RichText::new("🔍 Find")
                         .size(10.8)
-                        .color(if state.find_open { Color32::WHITE } else { TEXT_SECONDARY }),
+                        .color(if state.find_open { Color32::WHITE } else { text_secondary() }),
                 )
-                .fill(if state.find_open { ACCENT_INDIGO } else { BG_ELEVATED })
+                .fill(if state.find_open { accent_indigo() } else { bg_elevated() })
                 .corner_radius(CornerRadius::same(6)),
             )
             .on_hover_text("Find & Replace in this file (Cmd+F / Cmd+H)")
@@ -191,7 +191,7 @@ pub fn render_editor_toolbar_and_body(
             ui.label(
                 RichText::new("⚠ Modified on disk (e.g. by agent)")
                     .size(10.5)
-                    .color(ACCENT_AMBER),
+                    .color(accent_amber()),
             );
             if ui.small_button("Reload").clicked() {
                 action = Some(EditorAction::ReloadActive);
@@ -204,10 +204,10 @@ pub fn render_editor_toolbar_and_body(
         .map(|p| p.display().to_string())
         .unwrap_or_else(|| full_path.display().to_string());
     ui.horizontal(|ui| {
-        ui.label(RichText::new(rel_display).size(10.0).monospace().color(TEXT_MUTED));
+        ui.label(RichText::new(rel_display).size(10.0).monospace().color(text_muted()));
         if !state.status_msg.is_empty() {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(RichText::new(&state.status_msg).size(10.0).color(ACCENT_EMERALD));
+                ui.label(RichText::new(&state.status_msg).size(10.0).color(accent_emerald()));
             });
         }
     });
@@ -265,11 +265,11 @@ pub fn render_editor_toolbar_and_body(
                         " "
                     };
                     let color = if is_active_line {
-                        ACCENT_AMBER
+                        accent_amber()
                     } else if is_match {
-                        ACCENT_CYAN
+                        accent_cyan()
                     } else {
-                        TEXT_MUTED
+                        text_muted()
                     };
                     let fmt = egui::TextFormat {
                         font_id: font_id.clone(),
@@ -341,7 +341,7 @@ pub fn render_editor_toolbar_and_body(
             ))
             .size(10.0)
             .monospace()
-            .color(TEXT_MUTED),
+            .color(text_muted()),
         );
     });
 
@@ -358,8 +358,8 @@ fn render_in_file_find_bar(ui: &mut egui::Ui, state: &mut FileEditorState) {
     }
 
     egui::Frame::new()
-        .fill(BG_CARD)
-        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+        .fill(bg_card())
+        .stroke(Stroke::new(1.0_f32, border_subtle()))
         .corner_radius(CornerRadius::same(7))
         .inner_margin(egui::Margin::symmetric(8, 6))
         .show(ui, |ui| {
@@ -405,7 +405,7 @@ fn render_in_file_find_bar(ui: &mut egui::Ui, state: &mut FileEditorState) {
                         RichText::new(count_txt)
                             .size(10.5)
                             .monospace()
-                            .color(if matches.is_empty() { ACCENT_ROSE } else { ACCENT_CYAN }),
+                            .color(if matches.is_empty() { accent_rose() } else { accent_cyan() }),
                     );
                 }
 
@@ -465,7 +465,7 @@ fn render_in_file_find_bar(ui: &mut egui::Ui, state: &mut FileEditorState) {
                         .add_enabled(
                             !matches.is_empty(),
                             egui::Button::new(RichText::new("Replace All").size(10.5).color(Color32::WHITE))
-                                .fill(ACCENT_INDIGO),
+                                .fill(accent_indigo()),
                         )
                         .clicked()
                     {

@@ -1,6 +1,6 @@
 //! Unified Send button with embedded real-telemetry circular Context Remaining Ring Gauge.
 
-use crate::views::theme::{ACCENT_AMBER, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, BG_CARD};
+use crate::views::theme::{accent_amber, accent_emerald, accent_indigo, accent_rose, bg_card};
 use egui::{Color32, CornerRadius, Stroke, Ui};
 
 #[derive(Debug, Clone, Copy)]
@@ -39,14 +39,14 @@ fn paint_context_ring(
     busy: bool,
     backing_disc: Option<Color32>,
 ) {
-    let core_bg = backing_disc.unwrap_or(BG_CARD);
+    let core_bg = backing_disc.unwrap_or(bg_card());
     let painter = ui.painter();
     let color = if budget.remaining_pct > 40.0 {
-        ACCENT_EMERALD
+        accent_emerald()
     } else if budget.remaining_pct > 15.0 {
-        ACCENT_AMBER
+        accent_amber()
     } else {
-        ACCENT_ROSE
+        accent_rose()
     };
 
     if let Some(disc) = backing_disc {
@@ -126,9 +126,9 @@ pub fn render_send_button_with_context_ring(
 
     let (fill, stroke_col, text_col) = if !can_send {
         (
-            Color32::from_rgb(36, 42, 66),
-            Color32::from_rgb(58, 66, 98),
-            Color32::from_rgb(154, 164, 196),
+            crate::views::theme::bg_elevated(),
+            crate::views::theme::border_strong(),
+            crate::views::theme::text_muted(),
         )
     } else if pressed {
         (
@@ -154,7 +154,7 @@ pub fn render_send_button_with_context_ring(
         )
     } else {
         (
-            ACCENT_INDIGO,
+            accent_indigo(),
             Color32::from_rgba_unmultiplied(165, 180, 252, 110),
             Color32::WHITE,
         )
@@ -169,7 +169,11 @@ pub fn render_send_button_with_context_ring(
 
     if let Some(b) = budget {
         let ring_center = egui::pos2(rect.min.x + 19.0, rect.center().y);
-        let disc_bg = Color32::from_rgb(18, 22, 36);
+        let disc_bg = if crate::views::theme::is_dark() {
+            Color32::from_rgb(18, 22, 36)
+        } else {
+            Color32::from_rgb(30, 41, 59)
+        };
         paint_context_ring(ui, ring_center, 8.0, b, hovered, busy, Some(disc_bg));
         let text_x = (ring_center.x + 13.5 + ((rect.max.x - 8.0) - (ring_center.x + 13.5) - galley.size().x) * 0.5)
             .max(ring_center.x + 12.5);

@@ -332,9 +332,16 @@ impl AgentFleet {
                     };
                     s.last_turn_context_tokens = Some(turn_total);
                 }
-                if let Some(TimelineItem::Assistant { streaming, thinking_collapsed, thinking, tools, duration_secs, timestamp, .. }) = s.timeline.get_mut(turn_idx) {
+                if let Some(TimelineItem::Assistant { content, streaming, thinking_collapsed, thinking, tools, duration_secs, timestamp, .. }) = s.timeline.get_mut(turn_idx) {
                     *streaming = false;
                     *duration_secs = Some((Local::now() - *timestamp).num_milliseconds().max(0) as f32 / 1000.0);
+                    if thinking.is_empty() && !completion.reasoning.is_empty() {
+                        *thinking = completion.reasoning.clone();
+                    }
+                    if !completion.tool_calls.is_empty() {
+                        // Replace raw streamed `<tool_call>` / `<invoke>` XML with clean prose now that tool cards are attached
+                        *content = completion.content.clone();
+                    }
                     if !thinking.is_empty() && !completion.content.is_empty() {
                         *thinking_collapsed = true;
                     }
@@ -359,12 +366,26 @@ impl AgentFleet {
                 if !completion.reasoning.is_empty() {
                     msg["reasoning_content"] = json!(completion.reasoning);
                 }
+                if let Some(ref sig) = completion.thinking_signature {
+                    msg["thinking_signature"] = json!(sig);
+                }
                 if !completion.tool_calls.is_empty() {
                     msg["tool_calls"] = Value::Array(
-                        completion.tool_calls.iter().map(|tc| json!({
-                            "id": tc.id, "type": "function",
-                            "function": { "name": tc.name, "arguments": tc.arguments }
-                        })).collect(),
+                        completion
+                            .tool_calls
+                            .iter()
+                            .map(|tc| {
+                                let mut obj = json!({
+                                    "id": tc.id,
+                                    "type": "function",
+                                    "function": { "name": tc.name, "arguments": tc.arguments }
+                                });
+                                if let Some(ref extra) = tc.extra_content {
+                                    obj["extra_content"] = extra.clone();
+                                }
+                                obj
+                            })
+                            .collect(),
                     );
                 }
                 s.api_messages.push(msg);

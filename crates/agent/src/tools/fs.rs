@@ -1,3 +1,4 @@
+use crate::tools::edit_match::apply_smart_edit;
 use crate::tools::{ToolExecutor, ToolOutput, err_out};
 use colibri_ide_core::{is_ignored_dir, truncate_str, validate_safe_write_path};
 use regex::Regex;
@@ -89,26 +90,29 @@ impl ToolExecutor {
             Err(reason) => return err_out(reason),
         };
         let _guard = self.write_lock.lock().await;
-        if let Some(ref cid) = self.chat_id {
-            self.checkpoints.record_before_edit(cid, format!("edit_file {p}"), &path);
-        }
-
         let old = match tokio::fs::read_to_string(&path).await {
             Ok(t) => t,
             Err(e) => return err_out(format!("Failed to read {}: {e}", path.display())),
         };
-        let count = old.matches(target).count();
-        if count == 0 {
-            return err_out(format!("Target text not found in {}. Re-read file to confirm exact lines.", path.display()));
+        let (updated, match_note) = match apply_smart_edit(&old, target, replacement) {
+            Ok(res) => res,
+            Err(diag) => {
+                return err_out(format!(
+                    "Target text not found in {}. {diag}",
+                    path.display()
+                ));
+            }
+        };
+        if let Some(ref cid) = self.chat_id {
+            self.checkpoints.record_before_edit(cid, format!("edit_file {p}"), &path);
         }
-        let updated = old.replacen(target, replacement, 1);
         if let Err(e) = tokio::fs::write(&path, &updated).await {
             return err_out(format!("Failed to write {}: {e}", path.display()));
         }
 
         ToolOutput {
             ok: true,
-            output: format!("Edited {} (replaced 1 of {count} match)", path.display()),
+            output: format!("Edited {} ({match_note})", path.display()),
             diff: Some(make_unified_diff(&old, &updated, &path)),
             touched_file: Some(path),
             spawn_request: None,
@@ -143,10 +147,15 @@ impl ToolExecutor {
             let Some(replacement) = item.get("replacement").and_then(Value::as_str) else {
                 return err_out(format!("Edit #{i} missing `replacement`"));
             };
-            if !updated.contains(target) {
-                return err_out(format!("Edit #{i} target not found in {} (rolled back all edits)", path.display()));
+            match apply_smart_edit(&updated, target, replacement) {
+                Ok((next, _)) => updated = next,
+                Err(diag) => {
+                    return err_out(format!(
+                        "Edit #{i} target not found in {} (rolled back all edits). {diag}",
+                        path.display()
+                    ));
+                }
             }
-            updated = updated.replacen(target, replacement, 1);
         }
 
         if let Some(ref cid) = self.chat_id {

@@ -1,8 +1,8 @@
 //! `@`-mention autocomplete picker (Company Specialists + Workspace Files) and attachment preview chips.
 
 use crate::views::theme::{
-    ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, ACCENT_VIOLET, BG_ELEVATED,
-    BORDER_SUBTLE, TEXT_PRIMARY,
+    accent_cyan, accent_emerald, accent_indigo, accent_rose, accent_violet, bg_elevated,
+    border_subtle, text_primary,
 };
 use colibri_ide_agent::{Department, PromptAttachment, company_roster};
 use colibri_ide_core::ellipsis;
@@ -76,16 +76,16 @@ pub fn render_at_mention_suggestions(
 
     let mut chosen: Option<String> = None;
     egui::Frame::new()
-        .fill(BG_ELEVATED)
-        .stroke(Stroke::new(1.0_f32, ACCENT_INDIGO))
+        .fill(bg_elevated())
+        .stroke(Stroke::new(1.0_f32, accent_indigo()))
         .corner_radius(CornerRadius::same(8))
         .inner_margin(egui::Margin::symmetric(8, 5))
         .show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("@ Mention:").size(10.5).strong().color(ACCENT_INDIGO));
+                ui.label(RichText::new("@ Mention:").size(10.5).strong().color(accent_indigo()));
                 for (role, tag) in specialists.drain(..) {
                     if ui
-                        .small_button(RichText::new(format!("👤 {role} [{tag}]")).size(10.8).color(ACCENT_VIOLET))
+                        .small_button(RichText::new(format!("👤 {role} [{tag}]")).size(10.8).color(accent_violet()))
                         .clicked()
                     {
                         chosen = Some(format!("@{role} "));
@@ -97,7 +97,7 @@ pub fn render_at_mention_suggestions(
                             RichText::new(format!("📄 {}", ellipsis(rel, 34)))
                                 .monospace()
                                 .size(10.5)
-                                .color(ACCENT_CYAN),
+                                .color(accent_cyan()),
                         )
                         .on_hover_text(rel)
                         .clicked()
@@ -122,10 +122,10 @@ pub fn render_attachment_chips(ui: &mut Ui, attachments: &mut Vec<PromptAttachme
     ui.horizontal_wrapped(|ui| {
         for (idx, att) in attachments.iter().enumerate() {
             let icon = if att.is_image { "🖼" } else { "📄" };
-            let col = if att.is_image { ACCENT_CYAN } else { ACCENT_EMERALD };
+            let col = if att.is_image { accent_cyan() } else { accent_emerald() };
             egui::Frame::new()
                 .fill(Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), 26))
-                .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                .stroke(Stroke::new(1.0_f32, border_subtle()))
                 .corner_radius(CornerRadius::same(7))
                 .inner_margin(egui::Margin::symmetric(6, 2))
                 .show(ui, |ui| {
@@ -133,10 +133,10 @@ pub fn render_attachment_chips(ui: &mut Ui, attachments: &mut Vec<PromptAttachme
                         ui.label(
                             RichText::new(format!("{icon} {}", ellipsis(&att.name, 24)))
                                 .size(10.8)
-                                .color(TEXT_PRIMARY),
+                                .color(text_primary()),
                         )
                         .on_hover_text(att.path.display().to_string());
-                        if ui.small_button(RichText::new("×").color(ACCENT_ROSE)).clicked() {
+                        if ui.small_button(RichText::new("×").color(accent_rose())).clicked() {
                             remove_idx = Some(idx);
                         }
                     });

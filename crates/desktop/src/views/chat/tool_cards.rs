@@ -3,8 +3,8 @@
 
 use super::ChatAction;
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ROSE, BG_CODE, TEXT_MUTED,
-    TEXT_SECONDARY,
+    self, accent_amber, accent_cyan, accent_emerald, accent_rose, bg_code, text_muted,
+    text_secondary,
 };
 use colibri_ide_agent::{AgentFleet, ToolExecutionCard, ToolRunStatus, parse_json_tolerant};
 use colibri_ide_core::ellipsis;
@@ -23,13 +23,13 @@ pub(super) fn render_tool_card(
     let mut action = None;
     ui.add_space(6.0);
     let tc_color = match card.status {
-        ToolRunStatus::PendingApproval => ACCENT_AMBER,
-        ToolRunStatus::Running => ACCENT_CYAN,
-        ToolRunStatus::Done => ACCENT_EMERALD,
-        ToolRunStatus::Denied | ToolRunStatus::Error => ACCENT_ROSE,
+        ToolRunStatus::PendingApproval => accent_amber(),
+        ToolRunStatus::Running => accent_cyan(),
+        ToolRunStatus::Done => accent_emerald(),
+        ToolRunStatus::Denied | ToolRunStatus::Error => accent_rose(),
     };
     egui::Frame::new()
-        .fill(BG_CODE)
+        .fill(bg_code())
         .stroke(Stroke::new(
             1.0_f32,
             Color32::from_rgba_unmultiplied(tc_color.r(), tc_color.g(), tc_color.b(), 95),
@@ -100,13 +100,13 @@ pub(super) fn render_tool_card(
                 if card.status == ToolRunStatus::PendingApproval {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
-                            .add(egui::Button::new(RichText::new("Deny").color(Color32::WHITE)).fill(ACCENT_ROSE))
+                            .add(egui::Button::new(RichText::new("Deny").color(Color32::WHITE)).fill(accent_rose()))
                             .clicked()
                         {
                             fleet.resolve_approval(&card.id, false);
                         }
                         if ui
-                            .add(egui::Button::new(RichText::new("✓ Approve").color(Color32::WHITE)).fill(ACCENT_EMERALD))
+                            .add(egui::Button::new(RichText::new("✓ Approve").color(Color32::WHITE)).fill(accent_emerald()))
                             .clicked()
                         {
                             fleet.resolve_approval(&card.id, true);
@@ -121,7 +121,7 @@ pub(super) fn render_tool_card(
                     RichText::new(format!("args: {}", card.arguments))
                         .size(11.0)
                         .monospace()
-                        .color(TEXT_MUTED),
+                        .color(text_muted()),
                 );
                 if let Some(ref diff) = card.diff {
                     ui.add_space(4.0);
@@ -139,7 +139,7 @@ pub(super) fn render_tool_card(
                                 RichText::new(&card.output)
                                     .size(11.5)
                                     .monospace()
-                                    .color(TEXT_SECONDARY),
+                                    .color(text_secondary()),
                             );
                         });
                 }

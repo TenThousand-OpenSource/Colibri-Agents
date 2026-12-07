@@ -235,6 +235,63 @@ impl AgentFleet {
         }
     }
 
+    pub(super) fn handle_read_team_board_tool(&self, chat_id: &str, raw_args: &str) -> ToolOutput {
+        let args = parse_json_tolerant(raw_args).unwrap_or_else(|_| json!({}));
+        let limit = args
+            .get("limit")
+            .and_then(Value::as_u64)
+            .unwrap_or(20)
+            .clamp(1, 50) as usize;
+        let Some(chat) = self.get_chat(chat_id) else {
+            return ToolOutput {
+                ok: false,
+                output: "Chat not found".into(),
+                diff: None,
+                touched_file: None,
+                spawn_request: None,
+            };
+        };
+
+        let mut lines = Vec::new();
+        let roster_summary: Vec<String> = chat
+            .agents
+            .iter()
+            .map(|a| format!("{} ({})", a.role, a.status.label()))
+            .collect();
+        lines.push(format!(
+            "Active specialists ({}): {}",
+            chat.agents.len(),
+            if roster_summary.is_empty() {
+                "none".to_string()
+            } else {
+                roster_summary.join(", ")
+            }
+        ));
+        if chat.team_board.is_empty() {
+            lines.push("Team Discussion Board is currently empty.".to_string());
+        } else {
+            lines.push(format!("Recent Team Discussion Board messages (latest {limit}):"));
+            let start = chat.team_board.len().saturating_sub(limit);
+            for m in &chat.team_board[start..] {
+                lines.push(format!(
+                    "- [{} {} -> {} ({})]: {}",
+                    m.timestamp.format("%H:%M:%S"),
+                    m.from_role,
+                    m.to_role,
+                    m.kind.label(),
+                    m.content
+                ));
+            }
+        }
+        ToolOutput {
+            ok: true,
+            output: lines.join("\n"),
+            diff: None,
+            touched_file: None,
+            spawn_request: None,
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) async fn handle_consult_agent_tool(
         &self,

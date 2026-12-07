@@ -74,7 +74,14 @@ pub fn compact_api_messages(messages: &[Value], budget_tokens: usize, keep_tail:
         0
     };
 
-    let tail_start = messages.len().saturating_sub(keep_tail.max(2));
+    let mut tail_start = messages.len().saturating_sub(keep_tail.max(2));
+    // Never start the kept tail with orphan `role: "tool"` messages whose matching
+    // `assistant` (`tool_calls`) was compacted away — Gemini/OpenAI/Anthropic reject HTTP 400.
+    while tail_start < messages.len()
+        && messages[tail_start].get("role").and_then(Value::as_str) == Some("tool")
+    {
+        tail_start += 1;
+    }
     if tail_start <= middle_start {
         return (messages.to_vec(), 0);
     }
@@ -162,6 +169,7 @@ pub fn extract_fallback_tool_calls(content: &str) -> Vec<ToolCall> {
             id: format!("fallback_tc_{idx}"),
             name: name.to_string(),
             arguments: args,
+            extra_content: None,
         });
     }
     out

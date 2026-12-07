@@ -2,8 +2,8 @@
 //! create file/folder, import (`+`), OS drag-and-drop, Reveal in Finder, rename, and safe delete.
 
 use crate::views::theme::{
-    ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, BG_CARD, BORDER_SUBTLE,
-    TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_rose, bg_card, border_subtle,
+    text_muted, text_primary, text_secondary,
 };
 use colibri_ide_core::validate_safe_write_path;
 use egui::{Color32, CornerRadius, RichText, Stroke};
@@ -219,7 +219,7 @@ pub fn render_workspace_explorer(
     let mut action: Option<ExplorerAction> = None;
 
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new("WORKSPACE FILES").size(11.5).strong().color(TEXT_MUTED));
+        ui.label(RichText::new("WORKSPACE FILES").size(11.5).strong().color(text_muted()));
         if let Some(ws) = workspace {
             if ui
                 .small_button("+📄")
@@ -274,15 +274,15 @@ pub fn render_workspace_explorer(
 
     let Some(ws_root) = workspace else {
         egui::Frame::new()
-            .fill(BG_CARD)
-            .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+            .fill(bg_card())
+            .stroke(Stroke::new(1.0_f32, border_subtle()))
             .corner_radius(CornerRadius::same(8))
             .inner_margin(egui::Margin::same(10))
             .show(ui, |ui| {
-                ui.label(RichText::new("No workspace opened yet.").size(11.5).color(TEXT_MUTED));
+                ui.label(RichText::new("No workspace opened yet.").size(11.5).color(text_muted()));
                 ui.add_space(6.0);
                 if ui
-                    .add(egui::Button::new(RichText::new("📂 Select workspace").color(Color32::WHITE)).fill(ACCENT_INDIGO))
+                    .add(egui::Button::new(RichText::new("📂 Select workspace").color(Color32::WHITE)).fill(accent_indigo()))
                     .clicked()
                 {
                     action = Some(ExplorerAction::PickWorkspace);
@@ -339,14 +339,14 @@ pub fn render_workspace_explorer(
         ui.add_space(3.0);
         egui::Frame::new()
             .fill(Color32::from_rgba_unmultiplied(251, 113, 133, 28))
-            .stroke(Stroke::new(1.0_f32, ACCENT_ROSE))
+            .stroke(Stroke::new(1.0_f32, accent_rose()))
             .corner_radius(CornerRadius::same(6))
             .inner_margin(egui::Margin::symmetric(6, 4))
             .show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(format!("Delete `{label}`?")).size(10.8).color(ACCENT_ROSE));
+                    ui.label(RichText::new(format!("Delete `{label}`?")).size(10.8).color(accent_rose()));
                     if ui
-                        .add(egui::Button::new(RichText::new("Delete").size(10.5).color(Color32::WHITE)).fill(ACCENT_ROSE))
+                        .add(egui::Button::new(RichText::new("Delete").size(10.5).color(Color32::WHITE)).fill(accent_rose()))
                         .clicked()
                     {
                         action = Some(ExplorerAction::DeletePath(target.clone()));
@@ -360,7 +360,7 @@ pub fn render_workspace_explorer(
     }
 
     if !state.status_msg.is_empty() {
-        ui.label(RichText::new(&state.status_msg).size(9.8).color(ACCENT_EMERALD));
+        ui.label(RichText::new(&state.status_msg).size(9.8).color(accent_emerald()));
     }
 
     ui.add_space(3.0);
@@ -433,7 +433,7 @@ fn render_dir_tree(
         let is_dirty = !node.is_dir && dirty_files.contains(&node.path);
 
         let icon = if node.is_dir {
-            if is_expanded { "▾ 📂" } else { "▸ 📁" }
+            if is_expanded { "▼" } else { "▶" }
         } else if node.is_hidden {
             "  ⚙"
         } else {
@@ -445,15 +445,19 @@ fn render_dir_tree(
             format!("{icon} {}", node.name)
         };
         let color = if is_dirty {
-            ACCENT_AMBER
+            accent_amber()
         } else if is_open {
-            Color32::WHITE
+            if crate::views::theme::is_dark() {
+                Color32::WHITE
+            } else {
+                accent_indigo()
+            }
         } else if node.is_hidden {
-            TEXT_MUTED
+            text_muted()
         } else if node.is_dir {
-            ACCENT_CYAN
+            accent_cyan()
         } else {
-            TEXT_PRIMARY
+            text_primary()
         };
 
         ui.horizontal(|ui| {
@@ -510,7 +514,7 @@ fn render_dir_tree(
                     ui.ctx().copy_text(rel_str.clone());
                     ui.close_menu();
                 }
-                if ui.button(RichText::new("🗑 Delete").color(ACCENT_ROSE)).clicked() {
+                if ui.button(RichText::new("🗑 Delete").color(accent_rose())).clicked() {
                     state.confirm_delete = Some(node.path.clone());
                     ui.close_menu();
                 }
@@ -537,7 +541,7 @@ fn render_dir_tree(
         ui.label(
             RichText::new("Tip: right-click any file or drag files from Finder")
                 .size(9.5)
-                .color(TEXT_SECONDARY),
+                .color(text_secondary()),
         );
     }
 }

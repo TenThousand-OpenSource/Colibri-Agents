@@ -109,7 +109,17 @@ impl CdpBrowser {
             )
             .await?;
         if let Some(exc) = res.get("exceptionDetails") {
-            return Err(format!("JS exception: {exc}"));
+            let desc = exc
+                .pointer("/exception/description")
+                .and_then(Value::as_str)
+                .or_else(|| exc.get("text").and_then(Value::as_str))
+                .unwrap_or("Uncaught JS exception");
+            let line = exc.get("lineNumber").and_then(Value::as_u64);
+            let col = exc.get("columnNumber").and_then(Value::as_u64);
+            return Err(match (line, col) {
+                (Some(l), Some(c)) => format!("JS exception (line {}, col {}): {desc}", l + 1, c + 1),
+                _ => format!("JS exception: {desc}"),
+            });
         }
         let val = res.pointer("/result/value").cloned().unwrap_or(Value::Null);
         Ok(match val {

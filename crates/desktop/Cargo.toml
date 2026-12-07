@@ -18,10 +18,14 @@ colibri-ide-runtime.workspace = true
 dirs.workspace = true
 eframe.workspace = true
 egui.workspace = true
+raw-window-handle = "0.6"
 rfd.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 walkdir.workspace = true
+
+[target.'cfg(target_os = "macos")'.build-dependencies]
+cc = "1"
 
 [dev-dependencies]
 uuid.workspace = true

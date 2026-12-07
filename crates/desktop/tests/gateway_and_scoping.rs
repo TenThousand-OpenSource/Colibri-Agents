@@ -66,6 +66,7 @@ fn multi_provider_gateway_settings_persistence_and_settings_view() {
     // Headless render of the Settings view across local & cloud providers
     let mut show_tok = false;
     let sys_snap = SystemMonitor::new().snapshot();
+    let cli_auth = colibri_ide_llm::ClaudeCliAuthStatus::default();
     let set_out = ui_ctx.run(
         egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 820.0))),
@@ -81,6 +82,8 @@ fn multi_provider_gateway_settings_persistence_and_settings_view() {
                     "",
                     &mut show_tok,
                     Some("Enter token"),
+                    false,
+                    &cli_auth,
                     &set_path,
                 );
             });
@@ -88,6 +91,71 @@ fn multi_provider_gateway_settings_persistence_and_settings_view() {
     );
     assert!(!set_out.shapes.is_empty());
 
+    // Verify busy-state rendering (inputs locked + spinner visible) and workspace `.env` resolution
+    std::fs::write(ws.join(".env"), "# comment\nexport GEMINI_API_KEY=\"AIza-test-dotenv-123\"\n").unwrap();
+    let (tok, src) = LlmProvider::Gemini
+        .resolve_env_token_with_source(Some(&ws), false)
+        .expect("should resolve GEMINI_API_KEY from workspace .env");
+    assert_eq!(tok, "AIza-test-dotenv-123");
+    assert!(src.contains(".env"), "unexpected source: {src}");
+
+    let busy_out = ui_ctx.run(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 820.0))),
+            ..Default::default()
+        },
+        |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let _ = colibri_agentic_ide::views::settings::render_settings_view(
+                    ui,
+                    &mut gw,
+                    &sys_snap,
+                    &[],
+                    "",
+                    &mut show_tok,
+                    Some("Loading ENV (GEMINI_API_KEY, GOOGLE_API_KEY) for Google Gemini..."),
+                    true,
+                    &cli_auth,
+                    &set_path,
+                );
+            });
+        },
+    );
+    assert!(!busy_out.shapes.is_empty());
+
+    // Mutually exclusive Claude auth mode: Subscription sentinel vs API Key
+    gw.active_provider = LlmProvider::AnthropicClaude;
+    gw.profile_mut(LlmProvider::AnthropicClaude).api_key = "sk-ant-api03-test".into();
+    gw.claude_auth_mode = colibri_ide_core::ClaudeAuthMode::ApiKey;
+    assert_eq!(gw.effective_api_key(), "sk-ant-api03-test");
+    gw.claude_auth_mode = colibri_ide_core::ClaudeAuthMode::ClaudeCodeSubscription;
+    assert_eq!(
+        gw.effective_api_key(),
+        colibri_ide_core::CLAUDE_CODE_SUBSCRIPTION_SENTINEL
+    );
+    let sub_out = ui_ctx.run(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 820.0))),
+            ..Default::default()
+        },
+        |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let _ = colibri_agentic_ide::views::settings::render_settings_view(
+                    ui,
+                    &mut gw,
+                    &sys_snap,
+                    &[],
+                    "",
+                    &mut show_tok,
+                    None,
+                    false,
+                    &cli_auth,
+                    &set_path,
+                );
+            });
+        },
+    );
+    assert!(!sub_out.shapes.is_empty());
 
     let _ = std::fs::remove_dir_all(&ws);
 }
@@ -320,6 +388,103 @@ fn role_scoped_skills_worker_context_inspector_and_duration_timers() {
     );
     assert!(arch_sel.strict_names.iter().any(|s| s == "rust-clean-architecture"));
     assert!(arch_sel.excluded_names.iter().any(|s| s == "mobile-test"));
+
+    // Non-Rust web landing page: auto-attaches relevant skills, ignores non-existent ones, enforces user Strict skills
+    let web_ws = temp_dir("web-landing-skills");
+    std::fs::write(web_ws.join("index.html"), "<h1>Landing</h1>").unwrap();
+    let mut web_skills = discover_skills(&web_ws);
+    web_skills.push(colibri_ide_runtime::skills::Skill {
+        name: "seo-checklist".into(),
+        description: "Verify meta tags, OpenGraph, and SEO heading structure".into(),
+        body: "Check title and meta description.".into(),
+        path: None,
+        scope: colibri_ide_runtime::skills::SkillScope::Workspace,
+        allowed_tools: vec![],
+        enabled: true,
+        pinned: false,
+        strict: false,
+    });
+    web_skills.push(colibri_ide_runtime::skills::Skill {
+        name: "company-style-law".into(),
+        description: "Mandatory corporate style guide".into(),
+        body: "Always follow corporate style.".into(),
+        path: None,
+        scope: colibri_ide_runtime::skills::SkillScope::Global,
+        allowed_tools: vec![],
+        enabled: true,
+        pinned: false,
+        strict: true,
+    });
+
+    let fe_sel = colibri_ide_runtime::skills::select_skills_for_agent(
+        &web_skills,
+        &web_ws,
+        "Frontend Engineer",
+        "Redesign responsive HTML/CSS landing page",
+        None,
+    );
+    assert!(fe_sel.on_demand_names.iter().any(|s| s == "ui-ux-testing"));
+    assert!(fe_sel.on_demand_names.iter().any(|s| s == "web-test"));
+    assert!(fe_sel.strict_names.iter().any(|s| s == "company-style-law"));
+    assert!(!fe_sel.strict_names.iter().any(|s| s.starts_with("rust-")));
+    assert!(!fe_sel.on_demand_names.iter().any(|s| s == "seo-checklist"));
+
+    let seo_sel = colibri_ide_runtime::skills::select_skills_for_agent(
+        &web_skills,
+        &web_ws,
+        "Marketing Strategist",
+        "Perform an SEO meta tag audit on the landing page",
+        None,
+    );
+    assert!(seo_sel.on_demand_names.iter().any(|s| s == "seo-checklist"));
+    assert!(seo_sel.strict_names.iter().any(|s| s == "company-style-law"));
+
+    let fake_award = vec!["nonexistent-magic-skill".to_string()];
+    let qa_sel = colibri_ide_runtime::skills::select_skills_with_awarded(
+        &web_skills,
+        &web_ws,
+        "QA Engineer",
+        "Verify landing page UI/UX and responsiveness",
+        None,
+        Some(&fake_award),
+    );
+    assert!(!qa_sel.included.iter().any(|s| s.name == "nonexistent-magic-skill"));
+    assert!(qa_sel.on_demand_names.iter().any(|s| s == "ui-ux-testing"));
+    assert!(qa_sel.strict_names.iter().any(|s| s == "company-style-law"));
+
+    // Brand & Visual Designer must NEVER receive QA/testing built-in skills even when Strict AND even when
+    // WORKFLOW GRAPH STATE lists a downstream QA Engineer node!
+    let mut strict_qa_skills = web_skills.clone();
+    for s in &mut strict_qa_skills {
+        if matches!(
+            s.name.as_str(),
+            "e2e-testing" | "functional-testing" | "test-planner" | "web-test" | "ui-ux-testing"
+        ) {
+            s.strict = true;
+        }
+    }
+    let brand_prompt = "Изучи референс https://tenthousand.io и опиши визуальное направление. Запиши в docs/design-system.md.\n\n### WORKFLOW GRAPH STATE (Node `t1` · Brand & Visual Designer)\n**Scheduled Next:**\n- `t4` (QA Engineer): Run e2e test and verify web page";
+    let brand_sel = colibri_ide_runtime::skills::select_skills_for_agent(
+        &strict_qa_skills,
+        &web_ws,
+        "Brand & Visual Designer",
+        brand_prompt,
+        None,
+    );
+    assert!(
+        brand_sel.on_demand_names.is_empty(),
+        "Brand Designer should get 0 QA/testing skills, got {:?}",
+        brand_sel.on_demand_names
+    );
+    assert!(
+        !brand_sel
+            .strict_names
+            .iter()
+            .any(|s| matches!(s.as_str(), "e2e-testing" | "functional-testing" | "test-planner" | "web-test" | "ui-ux-testing")),
+        "Brand Designer must NOT get strict QA skills, got {:?}",
+        brand_sel.strict_names
+    );
+    let _ = std::fs::remove_dir_all(&web_ws);
 
     let mut inspected_agent = demo_session.clone();
     let wctx = colibri_ide_agent::WorkerContextSnapshot {

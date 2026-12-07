@@ -152,6 +152,8 @@ impl AgentFleet {
                 self.handle_ask_user_tool(rt, chat_id, agent_id, &tc.arguments).await
             } else if tc.name == "post_team_message" {
                 self.handle_post_team_message_tool(chat_id, agent_id, &tc.arguments)
+            } else if tc.name == "read_team_board" {
+                self.handle_read_team_board_tool(chat_id, &tc.arguments)
             } else if tc.name == "consult_agent" {
                 self.handle_consult_agent_tool(
                     chat_id,

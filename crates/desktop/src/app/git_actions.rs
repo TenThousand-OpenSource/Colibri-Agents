@@ -138,7 +138,7 @@ impl ColibriAgentApp {
                 let provider = self.gateway.active_provider;
                 let prof = self.gateway.active_profile();
                 let base_url = prof.base_url;
-                let api_key = prof.api_key;
+                let api_key = self.gateway.effective_api_key();
                 let model_id = shared.lock().unwrap().selected_model_id.clone();
                 shared.lock().unwrap().git.ai_generating = true;
                 self.rt.spawn(async move {

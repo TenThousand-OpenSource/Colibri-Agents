@@ -173,7 +173,9 @@ impl AgentFleet {
                     self.set_agent_thinking(&chat_id, &wid, eff_thinking);
                     self.set_agent_policy(&chat_id, &wid, policy);
                     self.find_agent_mut_with(&chat_id, &wid, |a| {
-                        a.assigned_skills = Some(skills.clone());
+                        // When planner leaves `skills: []`, use `None` so role+task auto-matching
+                        // attaches genuinely relevant skills that exist in the system (plus Strict rules).
+                        a.assigned_skills = (!skills.is_empty()).then(|| skills.clone());
                     });
                     if !owned_files.is_empty() {
                         self.record_agent_owned_files(&chat_id, &wid, &owned_files);

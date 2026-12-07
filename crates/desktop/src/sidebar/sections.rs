@@ -4,8 +4,8 @@ use super::{ClickableCardConfig, card_label, clickable_card, dept_color};
 use crate::app::{ColibriAgentApp, MainTab};
 use crate::views::chat;
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, ACCENT_VIOLET,
-    TEXT_MUTED, TEXT_PRIMARY,
+    self, accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_rose, accent_violet,
+    text_muted, text_primary,
 };
 use colibri_ide_agent::{
     ChatSession, Department, ExecutionPolicy, department_for_role, specialists_by_department,
@@ -35,7 +35,7 @@ pub(super) fn render_chats_section(
             RichText::new(format!("CHATS ({})", chats.len()))
                 .size(11.5)
                 .strong()
-                .color(TEXT_MUTED),
+                .color(text_muted()),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
@@ -76,7 +76,7 @@ pub(super) fn render_chats_section(
                     ClickableCardConfig {
                         selected,
                         selected_fill: Color32::from_rgba_unmultiplied(108, 114, 255, 42),
-                        selected_stroke: ACCENT_INDIGO,
+                        selected_stroke: accent_indigo(),
                         hover_stroke: Color32::from_rgba_unmultiplied(108, 114, 255, 160),
                         interactive: !is_renaming,
                         tooltip: Some(&tooltip),
@@ -110,11 +110,11 @@ pub(super) fn render_chats_section(
                                 theme::status_dot(
                                     ui,
                                     if running > 0 {
-                                        ACCENT_CYAN
+                                        accent_cyan()
                                     } else if selected {
-                                        ACCENT_EMERALD
+                                        accent_emerald()
                                     } else {
-                                        TEXT_MUTED
+                                        text_muted()
                                     },
                                     running > 0,
                                 );
@@ -123,11 +123,11 @@ pub(super) fn render_chats_section(
                                     RichText::new(ellipsis(&c.title, 20))
                                         .size(12.2)
                                         .strong()
-                                        .color(TEXT_PRIMARY),
+                                        .color(text_primary()),
                                 );
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                     if ui
-                                        .small_button(RichText::new("×").color(ACCENT_ROSE))
+                                        .small_button(RichText::new("×").color(accent_rose()))
                                         .on_hover_text("Delete chat, remove all its agents & stop processes")
                                         .clicked()
                                     {
@@ -140,7 +140,7 @@ pub(super) fn render_chats_section(
                                         app.rename_chat_draft = c.title.clone();
                                     }
                                     if running > 0 {
-                                        card_label(ui, RichText::new(format!("{running}⚡")).size(10.0).color(ACCENT_CYAN));
+                                        card_label(ui, RichText::new(format!("{running}⚡")).size(10.0).color(accent_cyan()));
                                     }
                                 });
                             });
@@ -160,13 +160,13 @@ pub(super) fn render_chats_section(
                                 ui,
                                 RichText::new(format!("📂 {} · {} · {ag_tag}", c.workspace_label(), model_short))
                                     .size(10.0)
-                                    .color(TEXT_MUTED),
+                                    .color(text_muted()),
                             );
                             if c.workflow.plan_mode {
-                                card_label(ui, RichText::new("PLAN").size(9.5).strong().color(ACCENT_VIOLET));
+                                card_label(ui, RichText::new("PLAN").size(9.5).strong().color(accent_violet()));
                             }
                             if !c.skill_overrides.is_empty() {
-                                card_label(ui, RichText::new(format!("✨{}", c.skill_overrides.len())).size(9.5).color(ACCENT_AMBER));
+                                card_label(ui, RichText::new(format!("✨{}", c.skill_overrides.len())).size(9.5).color(accent_amber()));
                             }
                         });
                     },
@@ -197,7 +197,7 @@ pub(super) fn render_agents_section(
             RichText::new(format!("CHAT AGENTS ({specialist_count})"))
                 .size(11.5)
                 .strong()
-                .color(TEXT_MUTED),
+                .color(text_muted()),
         );
         render_recruit_popup(app, ui, chat_sess);
         if resumable_count > 0
@@ -208,7 +208,7 @@ pub(super) fn render_agents_section(
                             .size(10.5)
                             .color(Color32::WHITE),
                     )
-                    .fill(ACCENT_EMERALD),
+                    .fill(accent_emerald()),
                 )
                 .on_hover_text("Resume all stopped/errored agents in this chat")
                 .clicked()
@@ -216,7 +216,7 @@ pub(super) fn render_agents_section(
             deferred.resume_all_chat = Some(chat_sess.id.clone());
         }
         if chat_running > 0
-            && ui.small_button(RichText::new("Stop Chat").color(ACCENT_ROSE)).clicked()
+            && ui.small_button(RichText::new("Stop Chat").color(accent_rose())).clicked()
         {
             app.fleet.stop_chat(&chat_sess.id);
         }
@@ -239,7 +239,7 @@ pub(super) fn render_agents_section(
                 ClickableCardConfig {
                     selected: is_general,
                     selected_fill: Color32::from_rgba_unmultiplied(108, 114, 255, 42),
-                    selected_stroke: ACCENT_INDIGO,
+                    selected_stroke: accent_indigo(),
                     hover_stroke: Color32::from_rgba_unmultiplied(108, 114, 255, 160),
                     interactive: true,
                     tooltip: Some("Direct Q&A runs with 0 agents; work tasks activate specialists automatically"),
@@ -252,7 +252,11 @@ pub(super) fn render_agents_section(
                         RichText::new(top_label)
                             .size(11.8)
                             .strong()
-                            .color(if is_general { Color32::WHITE } else { TEXT_PRIMARY }),
+                            .color(if is_general {
+                                if theme::is_dark() { Color32::WHITE } else { accent_indigo() }
+                            } else {
+                                text_primary()
+                            }),
                     );
                 },
             );
@@ -266,7 +270,7 @@ pub(super) fn render_agents_section(
                 ui.label(
                     RichText::new("No agents active — Q&A answers directly; work tasks recruit specialists automatically.")
                         .size(10.5)
-                        .color(TEXT_MUTED),
+                        .color(text_muted()),
                 );
             }
 
@@ -289,7 +293,7 @@ pub(super) fn render_agents_section(
                     ClickableCardConfig {
                         selected,
                         selected_fill: Color32::from_rgba_unmultiplied(56, 189, 248, 32),
-                        selected_stroke: ACCENT_CYAN,
+                        selected_stroke: accent_cyan(),
                         hover_stroke: Color32::from_rgba_unmultiplied(56, 189, 248, 160),
                         interactive: true,
                         tooltip: Some(&agent_tip),
@@ -304,7 +308,7 @@ pub(super) fn render_agents_section(
                                 RichText::new(ellipsis(&a.role, 20))
                                     .size(12.0)
                                     .strong()
-                                    .color(TEXT_PRIMARY),
+                                    .color(text_primary()),
                             );
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 if chat_sess.agents.len() > 1
@@ -315,7 +319,7 @@ pub(super) fn render_agents_section(
                                 }
                                 if a.can_resume()
                                     && ui
-                                        .add(egui::Button::new(RichText::new("▶").size(10.0).color(Color32::WHITE)).fill(ACCENT_EMERALD))
+                                        .add(egui::Button::new(RichText::new("▶").size(10.0).color(Color32::WHITE)).fill(accent_emerald()))
                                         .on_hover_text("Resume this agent from where it stopped")
                                         .clicked()
                                 {
@@ -342,7 +346,7 @@ pub(super) fn render_agents_section(
                                         RichText::new(crate::views::progress::format_elapsed_hms(secs))
                                             .monospace()
                                             .size(10.0)
-                                            .color(ACCENT_AMBER),
+                                            .color(accent_amber()),
                                     );
                                     ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
                                 }
@@ -359,11 +363,11 @@ pub(super) fn render_agents_section(
                                     .color(chat::status_color(a.status)),
                             );
                             if a.step_count > 0 {
-                                card_label(ui, RichText::new(format!("· step {}", a.step_count)).size(10.0).color(TEXT_MUTED));
+                                card_label(ui, RichText::new(format!("· step {}", a.step_count)).size(10.0).color(text_muted()));
                             }
                         });
                         if !a.last_activity.is_empty() && a.last_activity != "Ready" {
-                            let col = if a.last_error.is_some() { ACCENT_ROSE } else { TEXT_MUTED };
+                            let col = if a.last_error.is_some() { accent_rose() } else { text_muted() };
                             card_label(ui, RichText::new(ellipsis(&a.last_activity, 38)).size(9.5).color(col));
                         }
                     },
@@ -380,7 +384,7 @@ pub(super) fn render_agents_section(
 fn render_recruit_popup(app: &mut ColibriAgentApp, ui: &mut egui::Ui, chat_sess: &ChatSession) {
     let popup_id = ui.make_persistent_id(("recruit_specialist_popup", chat_sess.id.as_str()));
     let add_btn = ui
-        .small_button("+ Specialist ▾")
+        .small_button("+ Specialist ▼")
         .on_hover_text("Recruit a specialist on-demand from Product, Design, Engineering, QA/DevOps, or Marketing");
     if add_btn.clicked() {
         ui.memory_mut(|m| m.toggle_popup(popup_id));
@@ -394,7 +398,7 @@ fn render_recruit_popup(app: &mut ColibriAgentApp, ui: &mut egui::Ui, chat_sess:
         |ui| {
             ui.set_min_width(275.0);
             ui.set_max_width(320.0);
-            ui.label(RichText::new("Recruit Specialist (On Demand)").size(11.8).strong().color(TEXT_PRIMARY));
+            ui.label(RichText::new("Recruit Specialist (On Demand)").size(11.8).strong().color(text_primary()));
             ui.add_space(4.0);
             egui::ScrollArea::vertical().id_salt("recruit_scroll").max_height(340.0).show(ui, |ui| {
                 for &dept in Department::all_recruitable() {
@@ -411,7 +415,7 @@ fn render_recruit_popup(app: &mut ColibriAgentApp, ui: &mut egui::Ui, chat_sess:
                                 already_in,
                                 RichText::new(lbl)
                                     .size(11.5)
-                                    .color(if already_in { TEXT_MUTED } else { TEXT_PRIMARY }),
+                                    .color(if already_in { text_muted() } else { text_primary() }),
                             )
                             .on_hover_text(sp.summary)
                             .clicked()

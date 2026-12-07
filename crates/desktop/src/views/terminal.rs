@@ -1,6 +1,6 @@
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, BG_ELEVATED,
-    TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    self, accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_rose, bg_elevated,
+    text_muted, text_primary, text_secondary,
 };
 use colibri_ide_core::truncate_str;
 use colibri_ide_runtime::process::BackgroundProcessInfo;
@@ -42,7 +42,7 @@ pub fn render_terminal_view(
     theme::card_frame().show(ui, |ui| {
         // Row 1: Shell tabs + toolbar actions (all cleanly wrapped — zero collisions)
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("💻 TERMINAL & DEBUGGER").size(13.5).strong().color(ACCENT_CYAN));
+            ui.label(RichText::new("💻 TERMINAL & DEBUGGER").size(13.5).strong().color(accent_cyan()));
             ui.separator();
             for t in &tabs {
                 let active = t.id == *selected_tab_id;
@@ -52,9 +52,9 @@ pub fn render_terminal_view(
                         egui::Button::new(
                             RichText::new(lbl)
                                 .size(11.5)
-                                .color(if active { Color32::WHITE } else { TEXT_SECONDARY }),
+                                .color(if active { Color32::WHITE } else { text_secondary() }),
                         )
-                        .fill(if active { ACCENT_INDIGO } else { BG_ELEVATED }),
+                        .fill(if active { accent_indigo() } else { bg_elevated() }),
                     )
                     .clicked()
                 {
@@ -69,7 +69,7 @@ pub fn render_terminal_view(
             if let Some(ref cur) = current {
                 if cur.running
                     && ui
-                        .add(egui::Button::new(RichText::new("⏹ Kill").color(Color32::WHITE)).fill(ACCENT_ROSE))
+                        .add(egui::Button::new(RichText::new("⏹ Kill").color(Color32::WHITE)).fill(accent_rose()))
                         .clicked()
                 {
                     action = Some(TerminalAction::StopTab(cur.id.clone()));
@@ -95,7 +95,7 @@ pub fn render_terminal_view(
             if ui
                 .add(
                     egui::Button::new(RichText::new("↻ Scan Ports & Toolchains").size(11.0).color(Color32::WHITE))
-                        .fill(ACCENT_INDIGO),
+                        .fill(accent_indigo()),
                 )
                 .clicked()
             {
@@ -107,7 +107,7 @@ pub fn render_terminal_view(
         if let Some(ref cur) = current {
             ui.add_space(5.0);
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Quick Debug:").size(11.0).color(TEXT_MUTED));
+                ui.label(RichText::new("Quick Debug:").size(11.0).color(text_muted()));
                 for (label, cmd) in [
                     ("git status", "git status -sb && git log --oneline -5"),
                     ("git diff", "git diff --stat"),
@@ -145,13 +145,13 @@ pub fn render_terminal_view(
                             RichText::new(format!("cwd: {}", cur.cwd.display()))
                                 .size(11.0)
                                 .monospace()
-                                .color(TEXT_MUTED),
+                                .color(text_muted()),
                         );
                         if let Some(code) = cur.last_exit_code {
                             theme::pill_badge(
                                 ui,
                                 &format!("exit {code} · {}ms", cur.last_duration_ms.unwrap_or(0)),
-                                if code == 0 { ACCENT_EMERALD } else { ACCENT_ROSE },
+                                if code == 0 { accent_emerald() } else { accent_rose() },
                             );
                         }
                         if cur.running {
@@ -175,15 +175,15 @@ pub fn render_terminal_view(
                                             "Non-blocking zsh (-f) shell ready. Type any command below and press Enter.",
                                         )
                                         .size(11.5)
-                                        .color(TEXT_MUTED),
+                                        .color(text_muted()),
                                     );
                                 } else {
                                     for line in &cur.lines {
                                         let color = match line.kind {
-                                            TermLineKind::Command => ACCENT_CYAN,
-                                            TermLineKind::Stdout => TEXT_PRIMARY,
-                                            TermLineKind::Stderr => ACCENT_ROSE,
-                                            TermLineKind::Meta => ACCENT_AMBER,
+                                            TermLineKind::Command => accent_cyan(),
+                                            TermLineKind::Stdout => text_primary(),
+                                            TermLineKind::Stderr => accent_rose(),
+                                            TermLineKind::Meta => accent_amber(),
                                         };
                                         ui.label(RichText::new(&line.text).monospace().size(11.5).color(color));
                                     }
@@ -193,7 +193,7 @@ pub fn render_terminal_view(
 
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("$").strong().monospace().size(13.0).color(ACCENT_EMERALD));
+                        ui.label(RichText::new("$").strong().monospace().size(13.0).color(accent_emerald()));
                         let iw = (term_w - 108.0).max(140.0);
                         let resp = ui.add(
                             egui::TextEdit::singleline(cmd_input)
@@ -222,7 +222,7 @@ pub fn render_terminal_view(
                             }
                         }
                         let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                        if (ui.add(egui::Button::new(RichText::new("▶ Run").color(Color32::WHITE)).fill(ACCENT_INDIGO)).clicked()
+                        if (ui.add(egui::Button::new(RichText::new("▶ Run").color(Color32::WHITE)).fill(accent_indigo())).clicked()
                             || enter)
                             && !cmd_input.trim().is_empty()
                         {
@@ -253,7 +253,7 @@ pub fn render_terminal_view(
                             RichText::new(format!("🔌 Listening Ports ({})", ports.len()))
                                 .strong()
                                 .size(12.0)
-                                .color(ACCENT_EMERALD),
+                                .color(accent_emerald()),
                         );
                     });
                     ui.separator();
@@ -266,12 +266,12 @@ pub fn render_terminal_view(
                                 ui.label(
                                     RichText::new("No ports scanned yet — click 'Scan Ports & Toolchains'.")
                                         .size(11.0)
-                                        .color(TEXT_MUTED),
+                                        .color(text_muted()),
                                 );
                             } else {
                                 for p in &ports {
                                     ui.horizontal_wrapped(|ui| {
-                                        theme::pill_badge(ui, &format!(":{}", p.port), ACCENT_CYAN);
+                                        theme::pill_badge(ui, &format!(":{}", p.port), accent_cyan());
                                         ui.label(
                                             RichText::new(format!("{} ({})", truncate_str(&p.command, 14), p.pid))
                                                 .size(11.0)
@@ -293,7 +293,7 @@ pub fn render_terminal_view(
                         RichText::new(format!("🛠 Toolchains ({})", toolchains.len()))
                             .strong()
                             .size(12.0)
-                            .color(ACCENT_AMBER),
+                            .color(accent_amber()),
                     );
                     ui.separator();
                     egui::ScrollArea::vertical()
@@ -302,19 +302,19 @@ pub fn render_terminal_view(
                         .max_height((avail_h * 0.28).max(80.0))
                         .show(ui, |ui| {
                             if toolchains.is_empty() {
-                                ui.label(RichText::new("Scanning toolchains...").size(11.0).color(TEXT_MUTED));
+                                ui.label(RichText::new("Scanning toolchains...").size(11.0).color(text_muted()));
                             } else {
                                 for tc in &toolchains {
                                     ui.horizontal(|ui| {
                                         ui.label(
                                             RichText::new(if tc.available { "●" } else { "○" })
-                                                .color(if tc.available { ACCENT_EMERALD } else { TEXT_MUTED }),
+                                                .color(if tc.available { accent_emerald() } else { text_muted() }),
                                         );
                                         ui.label(RichText::new(&tc.name).strong().monospace().size(11.0));
                                         ui.label(
                                             RichText::new(truncate_str(&tc.version, 26))
                                                 .size(10.0)
-                                                .color(TEXT_SECONDARY),
+                                                .color(text_secondary()),
                                         );
                                     });
                                 }
@@ -327,7 +327,7 @@ pub fn render_terminal_view(
                         RichText::new(format!("⚙ Background Daemons ({active_bg} live / {})", bg_procs.len()))
                             .strong()
                             .size(12.0)
-                            .color(ACCENT_INDIGO),
+                            .color(accent_indigo()),
                     );
                     ui.separator();
                     egui::ScrollArea::vertical()
@@ -339,14 +339,14 @@ pub fn render_terminal_view(
                                 ui.label(
                                     RichText::new("No background servers started via `start_process`.")
                                         .size(10.5)
-                                        .color(TEXT_MUTED),
+                                        .color(text_muted()),
                                 );
                             } else {
                                 for bp in bg_procs {
                                     ui.horizontal_wrapped(|ui| {
                                         ui.label(
                                             RichText::new(if bp.running { "●" } else { "○" })
-                                                .color(if bp.running { ACCENT_EMERALD } else { TEXT_MUTED }),
+                                                .color(if bp.running { accent_emerald() } else { text_muted() }),
                                         );
                                         ui.label(
                                             RichText::new(truncate_str(&bp.command, 26))

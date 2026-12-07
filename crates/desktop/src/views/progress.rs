@@ -5,8 +5,8 @@
 pub use crate::views::worker_inspector::{render_worker_context_inspector, worker_context_badge_text};
 
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, BG_CANVAS,
-    BORDER_SUBTLE, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    self, accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_rose, bg_canvas,
+    border_subtle, text_muted, text_primary, text_secondary,
 };
 use chrono::Local;
 use colibri_ide_agent::{AgentSession, AgentStatus, ChatSession, DagNodeStatus, StepStatus, TaskDag};
@@ -54,8 +54,8 @@ pub fn render_live_progress_widget(
 
     if !rows.is_empty() {
         egui::Frame::new()
-            .fill(BG_CANVAS)
-            .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+            .fill(bg_canvas())
+            .stroke(Stroke::new(1.0_f32, border_subtle()))
             .corner_radius(CornerRadius::same(10))
             .inner_margin(egui::Margin::symmetric(12, 9))
             .show(ui, |ui| {
@@ -75,7 +75,7 @@ pub fn render_live_progress_widget(
                     let is_open = can_inspect && ui.data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
 
                     let row_fill = if is_open && row.summary_hint.is_some() {
-                        Color32::from_rgba_unmultiplied(ACCENT_INDIGO.r(), ACCENT_INDIGO.g(), ACCENT_INDIGO.b(), 20)
+                        Color32::from_rgba_unmultiplied(accent_indigo().r(), accent_indigo().g(), accent_indigo().b(), 20)
                     } else {
                         Color32::TRANSPARENT
                     };
@@ -90,16 +90,16 @@ pub fn render_live_progress_widget(
                                 ui.add_space(6.0);
                                 match row.status {
                                     StepStatus::InProgress => {
-                                        ui.label(RichText::new(&row.title).size(12.8).strong().color(TEXT_PRIMARY));
+                                        ui.label(RichText::new(&row.title).size(12.8).strong().color(text_primary()));
                                     }
                                     StepStatus::Done => {
-                                        ui.label(RichText::new(&row.title).size(12.3).color(TEXT_SECONDARY));
+                                        ui.label(RichText::new(&row.title).size(12.3).color(text_secondary()));
                                     }
                                     StepStatus::Pending => {
-                                        ui.label(RichText::new(&row.title).size(12.3).color(TEXT_MUTED));
+                                        ui.label(RichText::new(&row.title).size(12.3).color(text_muted()));
                                     }
                                     StepStatus::Failed => {
-                                        ui.label(RichText::new(&row.title).size(12.3).color(ACCENT_ROSE));
+                                        ui.label(RichText::new(&row.title).size(12.3).color(accent_rose()));
                                     }
                                 }
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -108,7 +108,7 @@ pub fn render_live_progress_widget(
                                         ui.label(
                                             RichText::new(format!("{hint}  {arrow}"))
                                                 .size(10.8)
-                                                .color(if is_open { ACCENT_CYAN } else { TEXT_MUTED }),
+                                                .color(if is_open { accent_cyan() } else { text_muted() }),
                                         );
                                     }
                                     if let Some(t0) = row.started_at {
@@ -116,11 +116,11 @@ pub fn render_live_progress_widget(
                                         let end = row.finished_at.unwrap_or_else(Local::now);
                                         let secs = (end - t0).num_seconds().max(0);
                                         let timer_col = if is_live {
-                                            ACCENT_AMBER
+                                            accent_amber()
                                         } else if row.status == StepStatus::Failed {
-                                            ACCENT_ROSE
+                                            accent_rose()
                                         } else {
-                                            TEXT_MUTED
+                                            text_muted()
                                         };
                                         ui.label(
                                             RichText::new(format_elapsed_hms(secs))
@@ -168,7 +168,7 @@ pub fn render_live_progress_widget(
         ui.add_space(5.0);
         ui.horizontal(|ui| {
             ui.add_space(4.0);
-            ui.label(RichText::new(&focus_text).size(12.0).color(TEXT_MUTED));
+            ui.label(RichText::new(&focus_text).size(12.0).color(text_muted()));
             if any_active
                 && let Some(t0) = started_at
             {
@@ -178,7 +178,7 @@ pub fn render_live_progress_widget(
                     RichText::new(format!("{}  >", format_elapsed_hms(secs)))
                         .monospace()
                         .size(11.5)
-                        .color(Color32::from_rgb(100, 108, 130)),
+                        .color(text_muted()),
                 );
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
             }
@@ -319,7 +319,7 @@ fn draw_step_icon(ui: &mut Ui, status: StepStatus) {
 
     match status {
         StepStatus::Done => {
-            let stroke = Stroke::new(1.25_f32, Color32::from_rgb(138, 146, 166));
+            let stroke = Stroke::new(1.25_f32, text_secondary());
             p.circle_stroke(c, 6.2, stroke);
             p.line_segment([Pos2::new(c.x - 2.8, c.y + 0.2), Pos2::new(c.x - 0.6, c.y + 2.4)], stroke);
             p.line_segment([Pos2::new(c.x - 0.6, c.y + 2.4), Pos2::new(c.x + 3.2, c.y - 2.2)], stroke);
@@ -331,19 +331,24 @@ fn draw_step_icon(ui: &mut Ui, status: StepStatus) {
                 let phase = ((t * 4.2 - (i as f64) * 1.1).sin() * 0.5 + 0.5) as f32;
                 let alpha = (95.0 + phase * 160.0) as u8;
                 let r = 1.65 + phase * 0.55;
+                let dot_base = if theme::is_dark() {
+                    Color32::from_rgb(226, 232, 240)
+                } else {
+                    accent_indigo()
+                };
                 p.circle_filled(
                     Pos2::new(c.x + dx, c.y + dy),
                     r,
-                    Color32::from_rgba_unmultiplied(226, 232, 240, alpha),
+                    Color32::from_rgba_unmultiplied(dot_base.r(), dot_base.g(), dot_base.b(), alpha),
                 );
             }
             ui.ctx().request_repaint();
         }
         StepStatus::Pending => {
-            p.circle_stroke(c, 5.8, Stroke::new(1.1_f32, Color32::from_rgb(84, 92, 114)));
+            p.circle_stroke(c, 5.8, Stroke::new(1.1_f32, text_muted()));
         }
         StepStatus::Failed => {
-            let stroke = Stroke::new(1.4_f32, ACCENT_ROSE);
+            let stroke = Stroke::new(1.4_f32, accent_rose());
             p.circle_stroke(c, 6.2, stroke);
             p.line_segment([Pos2::new(c.x - 2.5, c.y - 2.5), Pos2::new(c.x + 2.5, c.y + 2.5)], stroke);
             p.line_segment([Pos2::new(c.x + 2.5, c.y - 2.5), Pos2::new(c.x - 2.5, c.y + 2.5)], stroke);
@@ -355,8 +360,8 @@ fn draw_step_icon(ui: &mut Ui, status: StepStatus) {
 /// so the user can see exact dependency ordering and live GraphState progress at a glance.
 fn render_dag_pipeline_strip(ui: &mut Ui, dag: &TaskDag) {
     egui::Frame::new()
-        .fill(BG_CANVAS)
-        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+        .fill(bg_canvas())
+        .stroke(Stroke::new(1.0_f32, border_subtle()))
         .corner_radius(CornerRadius::same(9))
         .inner_margin(egui::Margin::symmetric(10, 6))
         .show(ui, |ui| {
@@ -366,19 +371,19 @@ fn render_dag_pipeline_strip(ui: &mut Ui, dag: &TaskDag) {
                     RichText::new("TASK DAG")
                         .size(10.0)
                         .strong()
-                        .color(ACCENT_INDIGO),
+                        .color(accent_indigo()),
                 );
                 for (i, n) in dag.nodes.iter().enumerate() {
                     if i > 0 {
-                        ui.label(RichText::new("→").size(11.0).color(TEXT_MUTED));
+                        ui.label(RichText::new("→").size(11.0).color(text_muted()));
                     }
                     let (icon, col) = match n.status {
-                        DagNodeStatus::Done => ("✓", ACCENT_EMERALD),
-                        DagNodeStatus::Running => ("●", ACCENT_CYAN),
-                        DagNodeStatus::Failed => ("×", ACCENT_ROSE),
-                        DagNodeStatus::Skipped => ("–", TEXT_MUTED),
-                        DagNodeStatus::Pending => ("○", ACCENT_AMBER),
-                        DagNodeStatus::Waiting => ("⏳", TEXT_MUTED),
+                        DagNodeStatus::Done => ("✓", accent_emerald()),
+                        DagNodeStatus::Running => ("●", accent_cyan()),
+                        DagNodeStatus::Failed => ("×", accent_rose()),
+                        DagNodeStatus::Skipped => ("–", text_muted()),
+                        DagNodeStatus::Pending => ("○", accent_amber()),
+                        DagNodeStatus::Waiting => ("⏳", text_muted()),
                     };
                     let wait_hint = if matches!(n.status, DagNodeStatus::Waiting) && !n.depends_on.is_empty() {
                         format!(" (waits {})", n.depends_on.join("+"))

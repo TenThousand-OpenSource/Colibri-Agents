@@ -2,8 +2,8 @@
 
 use crate::app::{AsyncSharedState, ColibriAgentApp, MainTab};
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, BG_CARD,
-    BG_ELEVATED, TEXT_MUTED, TEXT_SECONDARY,
+    self, accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_rose, bg_card,
+    bg_elevated, text_muted, text_secondary,
 };
 use colibri_ide_core::ellipsis;
 use colibri_ide_runtime::monitor::SystemSnapshot;
@@ -20,7 +20,7 @@ pub(super) fn render_top_bar(
     egui::TopBottomPanel::top("top_bar").show(ctx, |ui| {
         ui.add_space(3.0);
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("⚡ COLIBRI AGENTS").size(13.5).strong().color(ACCENT_INDIGO));
+            ui.label(RichText::new("⚡ COLIBRI AGENTS").size(13.5).strong().color(accent_indigo()));
             ui.separator();
 
             for (tab, label) in [
@@ -44,9 +44,9 @@ pub(super) fn render_top_bar(
                             RichText::new(label)
                                 .size(11.5)
                                 .strong()
-                                .color(if active { Color32::WHITE } else { TEXT_SECONDARY }),
+                                .color(if active { Color32::WHITE } else { text_secondary() }),
                         )
-                        .fill(if active { ACCENT_INDIGO } else { BG_ELEVATED })
+                        .fill(if active { accent_indigo() } else { bg_elevated() })
                         .corner_radius(CornerRadius::same(7)),
                     )
                     .clicked()
@@ -61,19 +61,24 @@ pub(super) fn render_top_bar(
                     let name = ws.file_name().and_then(|n| n.to_str()).unwrap_or("workspace");
                     (
                         format!("📂 {name}"),
-                        BG_ELEVATED,
+                        bg_elevated(),
                         format!("Workspace: {} (switching opens a new chat)", ws.display()),
                     )
                 }
                 None => (
                     "📂 Select workspace".to_string(),
-                    ACCENT_INDIGO,
+                    accent_indigo(),
                     "Pick a project folder to open as workspace".to_string(),
                 ),
             };
+            let ws_txt_col = if app.workspace.is_some() {
+                theme::text_primary()
+            } else {
+                Color32::WHITE
+            };
             if ui
                 .add(
-                    egui::Button::new(RichText::new(ws_btn_label).size(11.5).color(Color32::WHITE))
+                    egui::Button::new(RichText::new(ws_btn_label).size(11.5).color(ws_txt_col))
                         .fill(ws_fill)
                         .corner_radius(CornerRadius::same(7)),
                 )
@@ -108,9 +113,9 @@ pub(super) fn render_top_bar(
                     egui::Button::new(
                         RichText::new(if estop { "🛑 HALTED" } else { "🛑" })
                             .size(11.0)
-                            .color(if estop { Color32::WHITE } else { TEXT_SECONDARY }),
+                            .color(if estop { Color32::WHITE } else { text_secondary() }),
                     )
-                    .fill(if estop { ACCENT_ROSE } else { BG_ELEVATED }),
+                    .fill(if estop { accent_rose() } else { bg_elevated() }),
                 )
                 .on_hover_text("Emergency Kill-Switch for automated mouse/keyboard input")
                 .clicked()
@@ -122,20 +127,35 @@ pub(super) fn render_top_bar(
                 }
             }
 
+            let tm = app.gateway.theme_mode;
+            if theme::theme_mode_pill_button(
+                ui,
+                tm,
+                false,
+                true,
+                "Switch UI theme: Auto (System) → Light → Dark",
+            )
+            .clicked()
+            {
+                app.gateway.theme_mode = tm.next();
+                let _ = app.gateway.save_to_disk(&app.settings_path);
+                theme::sync_active_theme(ctx, app.gateway.theme_mode);
+            }
+
             if ui.small_button("⌘K").on_hover_text("Open Command Palette (Cmd+K)").clicked() {
                 app.cmd_palette_open = true;
             }
 
             if total_active > 0 {
-                theme::pill_badge(ui, &format!("{total_active} running"), ACCENT_CYAN);
+                theme::pill_badge(ui, &format!("{total_active} running"), accent_cyan());
             }
             let (slots_used, slots_total) = app.fleet.kv_slot_status();
             let slot_col = if slots_used >= slots_total && total_active > slots_total {
-                ACCENT_AMBER
+                accent_amber()
             } else if slots_used > 0 {
-                ACCENT_CYAN
+                accent_cyan()
             } else {
-                TEXT_MUTED
+                text_muted()
             };
             theme::pill_badge(ui, &format!("Slots {slots_used}/{slots_total}"), slot_col);
             if slots_total == 1
@@ -146,7 +166,7 @@ pub(super) fn render_top_bar(
                 && ui
                     .add(
                         egui::Button::new(RichText::new("⚡ ×2 Slots").size(10.8).color(Color32::WHITE))
-                            .fill(ACCENT_AMBER)
+                            .fill(accent_amber())
                             .corner_radius(CornerRadius::same(7)),
                     )
                     .on_hover_text("Relaunch active Colibri model with --kv-slots 2 for true parallel agent generation")
@@ -162,12 +182,12 @@ pub(super) fn render_top_bar(
                         ellipsis(&shared.selected_model_id, 18),
                         sys.active_tps
                     ),
-                    ACCENT_EMERALD,
+                    accent_emerald(),
                 )
             } else if let Some(ref sw) = shared.switching_model {
-                (format!("⟳ Loading {sw}..."), ACCENT_AMBER)
+                (format!("⟳ Loading {sw}..."), accent_amber())
             } else {
-                (format!("○ {prov_name} Offline"), ACCENT_ROSE)
+                (format!("○ {prov_name} Offline"), accent_rose())
             };
             if ui
                 .add(
@@ -187,8 +207,8 @@ pub(super) fn render_top_bar(
 
             if ui
                 .add(
-                    egui::Button::new(RichText::new("⤢ IDE").size(11.0).color(Color32::WHITE))
-                        .fill(BG_ELEVATED)
+                    egui::Button::new(RichText::new("⤢ IDE").size(11.0).color(theme::text_primary()))
+                        .fill(bg_elevated())
                         .corner_radius(CornerRadius::same(7)),
                 )
                 .on_hover_text("Open full-screen IDE Focus overlay (Cmd+Shift+E)")
@@ -201,7 +221,7 @@ pub(super) fn render_top_bar(
             if ui
                 .add(
                     egui::Button::new(RichText::new(insp_lbl).size(11.0))
-                        .fill(if app.show_inspector { BG_ELEVATED } else { BG_CARD }),
+                        .fill(if app.show_inspector { bg_elevated() } else { bg_card() }),
                 )
                 .clicked()
             {
@@ -235,7 +255,7 @@ pub(super) fn render_bottom_hud(
                 ))
                 .size(11.0)
                 .monospace()
-                .color(TEXT_MUTED),
+                .color(text_muted()),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if let Some(last) = app.logs.snapshot().last() {
@@ -244,7 +264,7 @@ pub(super) fn render_bottom_hud(
                         RichText::new(format!("[{}] {}", last.source, msg))
                             .size(10.5)
                             .monospace()
-                            .color(TEXT_SECONDARY),
+                            .color(text_secondary()),
                     );
                 }
             });

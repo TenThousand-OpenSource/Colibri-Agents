@@ -3,7 +3,10 @@ pub mod logging;
 pub mod model_types;
 pub mod paths;
 
-pub use gateway::{GatewaySettings, LlmProvider, ProviderProfile};
+pub use gateway::{
+    CLAUDE_CODE_SUBSCRIPTION_SENTINEL, ClaudeAuthMode, GatewaySettings, LlmProvider,
+    ProviderProfile, UiThemeMode,
+};
 pub use logging::{LogEntry, LogLevel, LogStore, redact_secrets};
 pub use model_types::{ColibriHealth, ColibriModel, ServerLaunchConfig, ThinkingMode, TokenUsage, ToolCall};
 pub use paths::{

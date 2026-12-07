@@ -2,8 +2,8 @@
 //! for Rust, JS/TS, HTML, CSS, Python, JSON, TOML/YAML, Shell, and Markdown.
 
 use crate::views::theme::{
-    ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_INDIGO, ACCENT_ROSE, ACCENT_VIOLET,
-    TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    accent_amber, accent_cyan, accent_emerald, accent_indigo, accent_rose, accent_violet,
+    text_muted, text_primary, text_secondary,
 };
 use egui::text::LayoutJob;
 use egui::{Color32, FontId, TextFormat};
@@ -94,16 +94,16 @@ pub fn highlight_code_layout_job(code: &str, ext: &str, font_size: f32, wrap_wid
     let mut job = LayoutJob::default();
     job.wrap.max_width = wrap_width;
 
-    let comment_col = TEXT_MUTED;
-    let string_col = ACCENT_EMERALD;
-    let kw_col = ACCENT_VIOLET;
-    let num_col = ACCENT_AMBER;
-    let type_col = ACCENT_CYAN;
-    let tag_col = ACCENT_ROSE;
-    let fn_col = ACCENT_INDIGO;
+    let comment_col = text_muted();
+    let string_col = accent_emerald();
+    let kw_col = accent_violet();
+    let num_col = accent_amber();
+    let type_col = accent_cyan();
+    let tag_col = accent_rose();
+    let fn_col = accent_indigo();
 
     if lang == SyntaxLang::Plain {
-        job.append(code, 0.0, fmt(&font_id, TEXT_PRIMARY));
+        job.append(code, 0.0, fmt(&font_id, text_primary()));
         return job;
     }
 
@@ -120,7 +120,7 @@ pub fn highlight_code_layout_job(code: &str, ext: &str, font_size: f32, wrap_wid
             && rest.starts_with('#')
         {
             let end = rest.find('\n').map(|o| i + o).unwrap_or(len);
-            job.append(&code[i..end], 0.0, fmt(&font_id, ACCENT_CYAN));
+            job.append(&code[i..end], 0.0, fmt(&font_id, accent_cyan()));
             i = end;
             continue;
         }
@@ -220,7 +220,7 @@ pub fn highlight_code_layout_job(code: &str, ext: &str, font_size: f32, wrap_wid
             } else if code[j..].starts_with('(') {
                 fn_col
             } else {
-                TEXT_PRIMARY
+                text_primary()
             };
             job.append(word, 0.0, fmt(&font_id, color));
             i = j;
@@ -231,9 +231,9 @@ pub fn highlight_code_layout_job(code: &str, ext: &str, font_size: f32, wrap_wid
         let ch = rest.chars().next().unwrap();
         let next_i = i + ch.len_utf8();
         let sym_col = if matches!(ch, '{' | '}' | '(' | ')' | '[' | ']' | ';' | ':' | ',' | '=' | '>' | '<') {
-            TEXT_SECONDARY
+            text_secondary()
         } else {
-            TEXT_PRIMARY
+            text_primary()
         };
         job.append(&code[i..next_i], 0.0, fmt(&font_id, sym_col));
         i = next_i;

@@ -1,6 +1,8 @@
 use crate::anthropic::{curated_claude_models, fetch_anthropic_models};
+use crate::claude_cli::{check_claude_cli_auth, curated_claude_subscription_models};
 use colibri_ide_core::{
-    ColibriHealth, ColibriModel, LlmProvider, LogStore, dir_size_quick, prettify_model_id,
+    CLAUDE_CODE_SUBSCRIPTION_SENTINEL, ColibriHealth, ColibriModel, LlmProvider, LogStore,
+    dir_size_quick, prettify_model_id,
 };
 use serde_json::Value;
 use std::collections::HashSet;
@@ -199,6 +201,46 @@ impl ColibriClient {
                 (health, models, err)
             }
             LlmProvider::AnthropicClaude => {
+                if api_key.trim() == CLAUDE_CODE_SUBSCRIPTION_SENTINEL {
+                    let cli = check_claude_cli_auth().await;
+                    if !cli.cli_installed {
+                        return (
+                            ColibriHealth {
+                                online: false,
+                                status: "CLI not installed".into(),
+                                kv_slots: 4,
+                                ..Default::default()
+                            },
+                            Vec::new(),
+                            Some(cli.raw_note),
+                        );
+                    }
+                    if !cli.logged_in {
+                        return (
+                            ColibriHealth {
+                                online: false,
+                                status: "login required".into(),
+                                kv_slots: 4,
+                                ..Default::default()
+                            },
+                            Vec::new(),
+                            Some("Claude Code subscription is not signed in. Click 'Login with Claude Code' in Settings.".into()),
+                        );
+                    }
+                    let list = curated_claude_subscription_models();
+                    let active = list.first().map(|m| m.id.clone());
+                    return (
+                        ColibriHealth {
+                            online: true,
+                            status: format!("ready ({})", cli.summary_badge()),
+                            active_model: active,
+                            kv_slots: 4,
+                            ..Default::default()
+                        },
+                        list,
+                        None,
+                    );
+                }
                 if api_key.trim().is_empty() {
                     return (
                         ColibriHealth {
@@ -208,7 +250,7 @@ impl ColibriClient {
                             ..Default::default()
                         },
                         Vec::new(),
-                        Some("Anthropic / Claude Code token is missing. Open ⚙ Settings and enter a valid token.".into()),
+                        Some("Anthropic API key is missing. Enter your key or switch to Claude Code Subscription in Settings.".into()),
                     );
                 }
                 match fetch_anthropic_models(&self.http, base_url, api_key).await {
@@ -311,7 +353,7 @@ impl ColibriClient {
                     }
                     models.sort_by(|a, b| b.id.cmp(&a.id));
                 } else if other == LlmProvider::Gemini {
-                    // Strip `models/` prefix Gemini's OpenAI endpoint returns
+                    // Strip `models/` prefix Gemini's OpenAI endpoint returns & hide non-chat endpoints
                     for m in &mut models {
                         if let Some(clean) = m.id.strip_prefix("models/").map(str::to_string) {
                             m.display_name = clean.clone();
@@ -319,7 +361,15 @@ impl ColibriClient {
                         }
                         m.supports_vision = true;
                     }
-                    models.retain(|m| m.id.to_lowercase().contains("gemini"));
+                    models.retain(|m| {
+                        let lo = m.id.to_lowercase();
+                        lo.contains("gemini")
+                            && !lo.contains("embedding")
+                            && !lo.contains("aqa")
+                            && !lo.contains("imagen")
+                            && !lo.contains("veo")
+                            && !lo.contains("tts")
+                    });
                 }
                 if models.is_empty() && other.requires_api_key() {
                     models = curated_models_for_provider(other);

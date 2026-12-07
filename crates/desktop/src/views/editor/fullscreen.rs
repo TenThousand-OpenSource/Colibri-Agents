@@ -4,8 +4,8 @@ use super::body::render_editor_toolbar_and_body;
 use super::engine::{EditorAction, FileEditorState, IdeLeftPane};
 use crate::sidebar::explorer::{ExplorerAction, WorkspaceExplorerState, render_workspace_explorer};
 use crate::views::theme::{
-    self, ACCENT_AMBER, ACCENT_CYAN, ACCENT_INDIGO, ACCENT_VIOLET, BG_CARD, BG_CODE, BG_ELEVATED,
-    BORDER_SUBTLE, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    self, accent_amber, accent_cyan, accent_indigo, accent_violet, bg_card, bg_code, bg_elevated,
+    border_subtle, text_muted, text_primary, text_secondary,
 };
 use colibri_ide_core::ellipsis;
 use egui::{Color32, CornerRadius, RichText, Stroke};
@@ -20,7 +20,7 @@ pub fn render_workspace_search_panel(
 ) -> Option<EditorAction> {
     let mut action: Option<EditorAction> = None;
     let Some(ws) = workspace else {
-        ui.label(RichText::new("Select a workspace first to search across files.").size(11.0).color(TEXT_MUTED));
+        ui.label(RichText::new("Select a workspace first to search across files.").size(11.0).color(text_muted()));
         return None;
     };
 
@@ -61,7 +61,7 @@ pub fn render_workspace_search_panel(
             .add_enabled(
                 can_replace,
                 egui::Button::new(RichText::new("Replace All").size(10.5).color(Color32::WHITE))
-                    .fill(ACCENT_VIOLET),
+                    .fill(accent_violet()),
             )
             .on_hover_text("Replace all matches across workspace (checkpoints created automatically)")
             .clicked()
@@ -80,7 +80,7 @@ pub fn render_workspace_search_panel(
                 unique_files.len()
             ))
             .size(10.0)
-            .color(if total_matches > 0 { ACCENT_CYAN } else { TEXT_MUTED }),
+            .color(if total_matches > 0 { accent_cyan() } else { text_muted() }),
         );
     }
 
@@ -100,7 +100,7 @@ pub fn render_workspace_search_panel(
                         .to_string();
                     let label = format!("{rel}:{}  {}", hit.line_num, ellipsis(&hit.line_preview, 44));
                     if ui
-                        .selectable_label(false, RichText::new(label).size(10.8).monospace().color(TEXT_SECONDARY))
+                        .selectable_label(false, RichText::new(label).size(10.8).monospace().color(text_secondary()))
                         .on_hover_text(format!("{}:{}\n{}", rel, hit.line_num, hit.line_preview))
                         .clicked()
                     {
@@ -139,7 +139,7 @@ pub fn render_fullscreen_ide_view(
                             .strong()
                             .color(Color32::WHITE),
                     )
-                    .fill(ACCENT_INDIGO)
+                    .fill(accent_indigo())
                     .corner_radius(CornerRadius::same(7)),
                 )
                 .on_hover_text("Exit IDE Focus overlay back to Agents (Cmd+Shift+E or Esc)")
@@ -149,11 +149,11 @@ pub fn render_fullscreen_ide_view(
             }
 
             ui.separator();
-            ui.label(RichText::new("⚡ IDE FOCUS").size(12.5).strong().color(ACCENT_CYAN));
+            ui.label(RichText::new("⚡ IDE FOCUS").size(12.5).strong().color(accent_cyan()));
 
             if let Some(ws) = workspace {
                 let name = ws.file_name().and_then(|n| n.to_str()).unwrap_or("workspace");
-                ui.label(RichText::new(format!("📂 {name}")).size(11.5).color(TEXT_SECONDARY));
+                ui.label(RichText::new(format!("📂 {name}")).size(11.5).color(text_secondary()));
             } else if ui.small_button("📂 Select workspace").clicked() {
                 action = Some(EditorAction::PickWorkspace);
             }
@@ -161,7 +161,7 @@ pub fn render_fullscreen_ide_view(
             ui.separator();
             ui.checkbox(
                 &mut state.auto_save,
-                RichText::new("Auto-Save (1.2s)").size(11.5).color(TEXT_PRIMARY),
+                RichText::new("Auto-Save (1.2s)").size(11.5).color(text_primary()),
             )
             .on_hover_text("Automatically save modified files 1.2s after typing stops; Cmd+S always saves immediately");
 
@@ -182,7 +182,7 @@ pub fn render_fullscreen_ide_view(
 
             if running_agents > 0 {
                 ui.separator();
-                theme::pill_badge(ui, &format!("{running_agents} agent(s) running in background"), ACCENT_CYAN);
+                theme::pill_badge(ui, &format!("{running_agents} agent(s) running in background"), accent_cyan());
             }
         });
         ui.add_space(3.0);
@@ -207,9 +207,9 @@ pub fn render_fullscreen_ide_view(
                                 RichText::new(lbl)
                                     .size(11.5)
                                     .strong()
-                                    .color(if active { Color32::WHITE } else { TEXT_SECONDARY }),
+                                    .color(if active { Color32::WHITE } else { text_secondary() }),
                             )
-                            .fill(if active { ACCENT_INDIGO } else { BG_ELEVATED })
+                            .fill(if active { accent_indigo() } else { bg_elevated() })
                             .corner_radius(CornerRadius::same(6)),
                         )
                         .clicked()
@@ -264,8 +264,8 @@ pub fn render_fullscreen_ide_view(
                         tab.file_name().to_string()
                     };
                     egui::Frame::new()
-                        .fill(if active { BG_CODE } else { BG_CARD })
-                        .stroke(Stroke::new(1.0_f32, if active { ACCENT_INDIGO } else { BORDER_SUBTLE }))
+                        .fill(if active { bg_code() } else { bg_card() })
+                        .stroke(Stroke::new(1.0_f32, if active { accent_indigo() } else { border_subtle() }))
                         .corner_radius(CornerRadius::same(6))
                         .inner_margin(egui::Margin::symmetric(8, 3))
                         .show(ui, |ui| {
@@ -276,7 +276,7 @@ pub fn render_fullscreen_ide_view(
                                             RichText::new(lbl)
                                                 .size(11.5)
                                                 .strong()
-                                                .color(if tab.dirty { ACCENT_AMBER } else if active { Color32::WHITE } else { TEXT_SECONDARY }),
+                                                .color(if tab.dirty { accent_amber() } else if active { Color32::WHITE } else { text_secondary() }),
                                         )
                                         .frame(false),
                                     )
@@ -311,7 +311,7 @@ pub fn render_fullscreen_ide_view(
                 ui.label(
                     RichText::new("Select a file from the left panel or use 🔎 Search & Replace (Cmd+Shift+F) to start editing.")
                         .size(13.5)
-                        .color(TEXT_MUTED),
+                        .color(text_muted()),
                 );
             });
         }
